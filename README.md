@@ -11,10 +11,10 @@ Sony A7 II, works with most cameras supported by gphoto2. The interface is in Da
 
 Hent `Open-Tether.zip` under [Releases](https://github.com/jcskoedt/open-tether/releases), pak den ud, og flyt **Open Tether** til Programmer.
 
-**Kræver** en Mac med Apple-chip (M1 eller nyere) og macOS 27. Der skal ikke installeres andet.
+**Kræver** en Mac med Apple-chip (M1 eller nyere) og macOS 13 eller nyere. Der skal ikke installeres andet.
 
-**Første gang:** appen er ikke godkendt af Apple, så macOS stopper den. Åbn den én gang, vælg **Færdig**,
-gå til **Systemindstillinger > Anonymitet og sikkerhed**, og tryk **Åbn alligevel** ud for Open Tether.
+**Første gang:** appen er ikke godkendt af Apple, så macOS stopper den. Åbn den én gang, vælg **Færdig**
+(på macOS 13 og 14: **OK** eller **Annuller**, ikke **Flyt til papirkurv**), gå til **Systemindstillinger > Anonymitet og sikkerhed**, og tryk **Åbn alligevel** ud for Open Tether.
 
 Appen har ingen LUTs med. Under **Looks** vælger du din egen mappe med `.cube`-filer.
 
@@ -73,9 +73,14 @@ og kopien fylder normalt ikke ekstra. Fjerner du stjernen, ryger kopien i papirk
 
 ## For udvikling
 
-- Bygning kræver Xcode Command Line Tools og `brew install gphoto2` på byg-Mac'en. `build.sh` lægger gphoto2, libgphoto2 og libusb ind i appen (`bundle-libs.sh`), så brugerens Mac ikke skal have Homebrew. Den færdige app kræver samme macOS-version som byg-Mac'en.
+- Bygning kræver kun Xcode Command Line Tools på en Mac med Apple-chip, ikke Homebrew. To trin:
+  1. Én gang (ca. et minut): hent `Open-Tether-third-party-source.tar` under Releases, pak den ud, og kør `./build-deps.sh <mappen>`.
+     Det bygger gphoto2, libgphoto2, libusb og resten fra kildekode til macOS 13 og nyere i mappen `deps/` (ikke i git). Det, der allerede er bygget, springes over.
+  2. `./build.sh` bygger appen og lægger bibliotekerne fra `deps/` ind i den (`bundle-libs.sh`), så brugerens Mac ikke skal have andet.
+- `dev/check-app.sh "Open Tether.app"` tjekker, at en færdig app kan køre alene på macOS 13 og nyere: versioner, stier, signatur, for nye funktioner og listen over kameraer.
+- GitHub-workflowet **Older macOS** (`.github/workflows/older-macos.yml`) startes i hånden med en udgivelses tag og tester den færdige app på macOS 14, 15 og 26.
 - `xcrun swift dev/make-frames.swift dev/frames` tegner testbillederne til de falske kameraer igen. Appen har ingen LUTs med; testene laver deres egne.
-- `./build.sh` bygger appen. `dev/selftest.sh` bygger og tester alt mod et falsk kamera.
+- `dev/selftest.sh` bygger og tester alt mod et falsk kamera. `SELFTEST_APP=<sti til appen> dev/selftest.sh` tester en færdig app uden at bygge.
 - `A7Tether.swift` kamera og kameraside, `PhotoStore.swift` mapper, `LibraryView.swift` alle billeder,
   `Looks.swift` LUTs, `ZoomView.swift` zoom, `CameraLimits.swift` hvad kamera og objektiv kan,
   `a7live.c` live view, udløser, overførsel og indstillinger direkte over USB. gphoto2 bruges kun ved start og til eksponeringskompensation.
@@ -89,3 +94,4 @@ og kopien fylder normalt ikke ekstra. Fjerner du stjernen, ryger kopien i papirk
 Open Tether's egen kode er under MIT-licensen (`LICENSE`). Appen indeholder gphoto2, libgphoto2, libusb og andre
 open source-biblioteker under deres egne licenser (GPL og LGPL m.fl.). Se `THIRD_PARTY.md` for versioner.
 Deres kildekode ligger ved siden af appen under Releases: `Open-Tether-third-party-source.tar`. Kun testet med Sony A7 II. Andre kameraer er testet med et simuleret kamera.
+Med et rigtigt kamera er appen kun prøvet på macOS 27.
