@@ -42,7 +42,7 @@ cat >"$APP/Contents/Info.plist" <<EOF
   <key>CFBundleName</key><string>Open Tether</string>
   <key>CFBundleDisplayName</key><string>Open Tether</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.9.1</string>
+  <key>CFBundleShortVersionString</key><string>0.9.2</string>
   <key>LSMinimumSystemVersion</key><string>$MIN</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
