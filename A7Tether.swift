@@ -2096,6 +2096,7 @@ enum SelfTest {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sigterm: DispatchSourceSignal?
+    private var mainClose: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A plain "kill" skips applicationWillTerminate; stop live view cleanly anyway.
@@ -2105,6 +2106,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.setEventHandler { Camera.shared.shutdown { exit(0) } }
         s.resume()
         sigterm = s
+        // Closing the last main window quits, as before Klientvisning: close the client window with it.
+        mainClose = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
+            func main(_ w: NSWindow) -> Bool { !(w is ClientNSWindow) && !(w is NSPanel) && w.sheetParent == nil && w.isVisible }
+            guard let w = n.object as? NSWindow, main(w), !NSApp.windows.contains(where: { $0 !== w && main($0) }) else { return }
+            ClientDisplay.shared.close()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

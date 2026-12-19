@@ -122,6 +122,9 @@ final class ClientDisplay: NSObject, ObservableObject, NSWindowDelegate {
         window?.delegate = nil
         window = nil
         fakeFullScreen = false
+        changingFullScreen = false  // closed in the middle of a full screen change: no "did" call will come
+        placeLater = false
+        backToMain = false
         isOpen = false
         picture = nil
         original = nil
@@ -219,11 +222,17 @@ final class ClientDisplay: NSObject, ObservableObject, NSWindowDelegate {
             cam.$arriving.map { _ in () }.eraseToAnyPublisher(),
             store.$shotsByFolder.map { _ in () }.eraseToAnyPublisher(),
             store.$activeFolder.map { _ in () }.eraseToAnyPublisher(),
+        ]
+        // A look slider sends many changes: draw once it rests for a moment.
+        let settled: [AnyPublisher<Void, Never>] = [
             Looks.shared.$version.map { _ in () }.eraseToAnyPublisher(),
             NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: prefs).map { _ in () }.eraseToAnyPublisher(),
         ]
         // @Published tells before the value changes: look one turn later.
-        subscriptions = [Publishers.MergeMany(changes).receive(on: RunLoop.main).sink { [weak self] in self?.refresh() }]
+        subscriptions = [
+            Publishers.MergeMany(changes).receive(on: RunLoop.main).sink { [weak self] in self?.refresh() },
+            Publishers.MergeMany(settled).debounce(for: .milliseconds(60), scheduler: RunLoop.main).sink { [weak self] in self?.refresh() },
+        ]
     }
 
     /// Main thread. Works out what to show and puts the look on a picture. Never runs for live view frames.
@@ -246,17 +255,36 @@ final class ClientDisplay: NSObject, ObservableObject, NSWindowDelegate {
         }
         if showsLive != live { showsLive = live }
         guard !live else { return }
-        guard let img = image, let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-            if image == nil, url == nil, picture != nil, loadingURL == nil { setPicture(nil, original: nil, url: nil, key: "") }
+        guard let img = image else {
+            if url == nil, picture != nil, loadingURL == nil { setPicture(nil, original: nil, url: nil, key: "") }
             return
         }
         let looks = Looks.shared
         let withLook = showLook && !PhotoStore.isLook(url) && looks.current != nil && !looks.paused
         let key = "\(ObjectIdentifier(img)) \(withLook ? looks.version : -1)"
-        guard key != shownKey else { return }
-        let out = withLook ? looks.applied(to: cg) : cg
+        guard key != shownKey, let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        // The look is drawn on the main thread (Looks is not thread safe), so only on as many pixels as the window shows.
+        let out = withLook ? looks.applied(to: Self.smaller(cg, to: windowPixels)) : cg
         lookOn = withLook
         setPicture(NSImage(cgImage: out, size: NSSize(width: out.width, height: out.height)), original: cg, url: url, key: key)
+    }
+
+    /// The window's longest side in pixels, at least 1280 and at most 2400.
+    private var windowPixels: Int {
+        guard let w = window else { return 2400 }
+        return Int(min(max(max(w.frame.width, w.frame.height) * w.backingScaleFactor, 1280), 2400))
+    }
+
+    static func smaller(_ cg: CGImage, to longest: Int) -> CGImage {
+        let side = max(cg.width, cg.height)
+        guard side > longest else { return cg }
+        let w = max(1, cg.width * longest / side), h = max(1, cg.height * longest / side)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: cg.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return cg }
+        ctx.interpolationQuality = .high
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage() ?? cg
     }
 
     private func setPicture(_ img: NSImage?, original cg: CGImage?, url: URL?, key: String) {
