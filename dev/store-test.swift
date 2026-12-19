@@ -259,8 +259,7 @@ extension PhotoStore {
         try! store.renameFolder("Sæt", to: "Sæt 2")
         let moved = Set(store.shots(in: "Sæt 2").filter { $0.id != "A7_3" }.map(\.display))
         check(store.picked == moved && moved.count == 2, "picks follow a rename")
-        pause(0.2)
-        store.load(); store.load()
+        store.settle(); store.load(); store.load()
         check(store.picked == moved, "picks survive reload")
         check(store.shots(in: "Sæt 2").filter { $0.id != "A7_3" }.flatMap(\.files).allSatisfy { tags($0).contains("Udvalgt") }, "tag on RAW and JPEG")
         check(Set(tags(root.appendingPathComponent("Sæt 2/A7_2.arw"))) == ["Kunde", "Rød", "Udvalgt"], "other tags kept")
@@ -272,16 +271,16 @@ extension PhotoStore {
         // Renaming with tag writes still waiting must not lose any.
         try! store.renameFolder("Sæt 2", to: "Sæt 3")
         check(store.picked.count == 3, "fast toggling ends on the last choice")
-        pause(0.3); store.load(); store.load()
+        store.settle(); store.load(); store.load()
         check(store.picked == Set(store.shots(in: "Sæt 3").map(\.display)) && store.picked.count == 3, "and so does the disk, through a rename")
         store.setPicked(store.shots(in: nil), false)
         check(store.picked.isEmpty, "unpicked at once")
-        pause(0.2); store.load(); store.load()
+        store.settle(); store.load(); store.load()   // not a fixed pause: a slow Mac may still be writing
         check(store.picked.isEmpty && Set(tags(root.appendingPathComponent("Sæt 3/A7_2.arw"))) == ["Kunde", "Rød"], "only our tag is removed")
         var bytes = [UInt8](repeating: 0, count: 4096)
         let size = getxattr(root.appendingPathComponent("Sæt 3/A7_2.arw").path, "com.apple.metadata:_kMDItemUserTags", &bytes, 4096, 0, 0)
         let left = try? PropertyListSerialization.propertyList(from: Data(bytes[0..<max(size, 0)]), format: nil) as? [String]
-        check(left == coloured, "other tags keep their colour")
+        check(left == coloured, "other tags keep their colour: \(left ?? [])")
     }
 
     static func overlap() {

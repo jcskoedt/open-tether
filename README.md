@@ -78,7 +78,7 @@ og kopien fylder normalt ikke ekstra. Fjerner du stjernen, ryger kopien i papirk
      Det bygger gphoto2, libgphoto2, libusb og resten fra kildekode til macOS 13 og nyere i mappen `deps/` (ikke i git). Det, der allerede er bygget, springes over.
   2. `./build.sh` bygger appen og lægger bibliotekerne fra `deps/` ind i den (`bundle-libs.sh`), så brugerens Mac ikke skal have andet.
 - `dev/check-app.sh "Open Tether.app"` tjekker, at en færdig app kan køre alene på macOS 13 og nyere: versioner, stier, signatur, for nye funktioner og listen over kameraer.
-- GitHub-workflowet **Older macOS** (`.github/workflows/older-macos.yml`) startes i hånden med en udgivelses tag og tester den færdige app på macOS 14, 15 og 26.
+- GitHub-workflowet **Older macOS** (`.github/workflows/older-macos.yml`) startes i hånden med en udgivelses tag og tester den færdige app på macOS 15 og 26.
 - `xcrun swift dev/make-frames.swift dev/frames` tegner testbillederne til de falske kameraer igen. Appen har ingen LUTs med; testene laver deres egne.
 - `dev/selftest.sh` bygger og tester alt mod et falsk kamera. `SELFTEST_APP=<sti til appen> dev/selftest.sh` tester en færdig app uden at bygge.
 - `A7Tether.swift` kamera og kameraside, `PhotoStore.swift` mapper, `LibraryView.swift` alle billeder,

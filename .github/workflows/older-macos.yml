@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-26]  # all Apple silicon
+        os: [macos-15, macos-26]  # all Apple silicon; GitHub no longer has macOS 14
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
