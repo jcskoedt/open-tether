@@ -47,6 +47,22 @@ og den bliver ved med at bruge `Billeder/A7 Tether` og `Library/Application Supp
 | Seneste | Nyeste billeder i højre side. Et RAW-billede vises, før hele filen er hentet. Klik for stort billede, ← → bladrer, Esc går tilbage. |
 | Mappe | Øverst i højre side: omdøb, lav en ny, eller vælg en anden. En ny dag starter i en ny mappe med dagens dato. |
 
+## Klientvisning
+
+**Klientvisning** (Cmd-Shift-K, menuen **Klientvisning** eller tv-knappen øverst) åbner et rent, sort vindue til kunden: uden knapper,
+kun billedet. Det viser **Seneste billede** (standard), **Live view** eller **Følg hovedvinduet**. Nye billeder toner blødt ind.
+Det aktive look vises på billederne, men kan slås fra under **Vis billeder med look**. Musen skjules efter 2 sek. uden bevægelse.
+Alle valg ligger i menuen og i tv-knappens pil, aldrig på selve vinduet. Med flere skærme vælger du **Vis på <skærm>**, så fylder
+vinduet hele den skærm. **Esc** går ud af fuld skærm. Forsvinder skærmen, flytter vinduet tilbage til Mac'ens egen skærm.
+
+### Vis på tv med AirPlay
+
+1. Åbn **Kontrolcenter > Skærmspejling**, og vælg dit Apple TV (eller et tv med AirPlay).
+2. Vælg **Brug som separat skærm**.
+3. Vælg **Klientvisning > Vis på <tv'ets navn>**.
+
+Live view kommer lidt forsinket frem over AirPlay. Billederne er det, der fungerer bedst på tv'et.
+
 ## Alle billeder
 
 Åbnes med **Se alle billeder**. Klik vælger, Cmd og Shift vælger flere, Cmd-A vælger alle. Dobbeltklik viser stort.
@@ -62,6 +78,7 @@ og kopien fylder normalt ikke ekstra. Fjerner du stjernen, ryger kopien i papirk
 - `A7Tether.swift` kamera og kameraside, `PhotoStore.swift` mapper, `LibraryView.swift` alle billeder,
   `Looks.swift` LUTs, `ZoomView.swift` zoom, `CameraLimits.swift` hvad kamera og objektiv kan,
   `a7live.c` live view, udløser, overførsel og indstillinger direkte over USB. gphoto2 bruges kun ved start og til eksponeringskompensation.
+  `ClientWindow.swift` klientvisning til tv eller anden skærm (test: `ClientSelfTest.swift`),
   `Rename.swift` overgangen fra det gamle navn A7 Tether: indstillinger kopieres én gang, gamle mapper bruges fortsat.
 - Alle andre kameraer bruger `camlive.c` (libgphoto2), se `dev/camlive-protocol.md`. `CameraProfile.swift` kameraprofiler og Kamera-arket.
   `A7TETHER_FORCE_GENERIC=1` bruger camlive også til A7 II. `dev/fake-camlive.py` er et falsk Canon-kamera til testen.
