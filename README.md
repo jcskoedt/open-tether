@@ -87,5 +87,5 @@ og kopien fylder normalt ikke ekstra. Fjerner du stjernen, ryger kopien i papirk
 ## Licens
 
 Open Tether's egen kode er under MIT-licensen (`LICENSE`). Appen indeholder gphoto2, libgphoto2, libusb og andre
-open source-biblioteker under deres egne licenser (GPL og LGPL m.fl.). Se `THIRD_PARTY.md` for versioner og links
-til kildekoden. Kun testet med Sony A7 II. Andre kameraer er testet med et simuleret kamera.
+open source-biblioteker under deres egne licenser (GPL og LGPL m.fl.). Se `THIRD_PARTY.md` for versioner.
+Deres kildekode ligger ved siden af appen under Releases: `Open-Tether-third-party-source.tar`. Kun testet med Sony A7 II. Andre kameraer er testet med et simuleret kamera.

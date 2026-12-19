@@ -28,10 +28,9 @@ Four libgphoto2 drivers are left out on purpose: ax203, st2205 and tp6801 (USB p
 
 ## Notes for publishing
 
-- GPL and LGPL ask that whoever passes on the binaries also offers the matching source code. The links above point to
-  the upstream projects; Homebrew's build recipes are at https://github.com/Homebrew/homebrew-core. To be safe, attach
-  the source archives of the GPL/LGPL components (gphoto2, libgphoto2, libusb, libexif, libtool, gettext, readline)
-  in the same GitHub release as the app, or add a written offer.
+- GPL and LGPL ask that whoever passes on the binaries also offers the matching source code. It is attached to the same
+  GitHub release as the app: `Open-Tether-third-party-source.tar`. It holds the original source archive of every component
+  above, the readline patches, Homebrew's build recipes and checksums. Make a new one when a bundled version changes.
 - gphoto2 is GPL-2.0-or-later and readline is GPL-3.0-or-later, so the bundled gphoto2 program as a whole is
   passed on under GPL-3.0. That is allowed; it only concerns the gphoto2 program, not Open Tether's own code.
 - When `build.sh` runs on a Mac with other Homebrew versions, check `Contents/Resources/Licenses/BUNDLED.txt` and
