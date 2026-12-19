@@ -44,6 +44,7 @@ runapp() { # mode logname [extra env...]
   local mode=$1 name=$2; shift 2
   local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ]; } && root="$OUT/zoom"
   [ "$mode" = generic ] && root="$OUT/generic"
+  [ "$mode" = reconnect ] && root="$OUT/reconnect"
   env "$@" A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$root" A7TETHER_SELFTEST="$mode" \
     A7TETHER_SNAPSHOT="$OUT/$name.png" "$APP" ${APPARGS[@]+"${APPARGS[@]}"} </dev/null >"$OUT/$name.log" 2>&1 &
   local pid=$!
@@ -82,6 +83,11 @@ echo "== another brand: fake Canon on camlive"
 runapp generic generic FAKE_MODEL="Canon EOS 5D Mark IV"
 echo "== no camera"
 runapp nocamera nocamera FAKE_NO_CAMERA=1
+
+echo "== reconnect: camera unplugged, helper hangs or dies, shot cut off, wake from sleep"
+runapp reconnect reconnect A7TETHER_BACKOFF_AFTER=6
+rm -f "$DEV/fake-state/nocamera" "$DEV/fake-state/nocamera-until" "$DEV/fake-state/nocamera-quiet" "$DEV/fake-state/hang" \
+  "$DEV/fake-state/crash" "$DEV/fake-state/die-on-shoot"
 
 echo "== kill (SIGTERM) stops live view"
 A7TETHER_TESTPREFS=1 A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$OUT/photos" "$APP" </dev/null >"$OUT/sigterm.log" 2>&1 &

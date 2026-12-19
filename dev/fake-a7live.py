@@ -1,6 +1,9 @@
 #!/usr/bin/python3
 # Fake a7live for testing without a camera: same lines on stderr, MJPEG on stdout, "SHOOT" on stdin.
 # Touch dev/fake-state/press to "press the camera's own button". FAKE_NO_CAMERA=1: no camera.
+# Reconnect tests, files in dev/fake-state: nocamera / nocamera-until (as the fake gphoto2: unplugged, the helper ends),
+# crash (ends at once, not a connection problem), hang (stops sending but keeps running),
+# die-on-shoot (the next SHOOT leaves a half .part file and the camera is gone for 3 s).
 import os, select, shutil, signal, sys, time
 D = os.path.dirname(os.path.abspath(__file__)); STATE = D + "/fake-state"; os.makedirs(STATE, exist_ok=True)
 inbox = os.environ.get("A7TETHER_INCOMING", "")
@@ -10,7 +13,12 @@ def quit(*_):
     stop = True
 signal.signal(signal.SIGINT, quit); signal.signal(signal.SIGTERM, quit)
 def say(t): sys.stderr.write(t + "\n"); sys.stderr.flush()
-if os.environ.get("FAKE_NO_CAMERA"): say("Error: No camera found."); sys.exit(1)
+def gone():
+    if os.path.exists(STATE + "/nocamera"): return True
+    try: return time.time() < float(open(STATE + "/nocamera-until").read())
+    except (OSError, ValueError): return False
+if os.environ.get("FAKE_NO_CAMERA") or gone(): say("Error: No camera found."); sys.exit(1)
+if os.path.exists(STATE + "/crash"): say("Error: fake crash"); sys.exit(3)
 frames = [open(f"{D}/frames/{i}.jpg", "rb").read() for i in (1, 2)]
 n = 100; ready = []  # (time, what)
 def picture(t):
@@ -45,6 +53,9 @@ i = saved = 0
 while True:
     now = time.time()
     if stop and not ready: break
+    if gone(): say("Error: No camera found. The connection was lost."); sys.exit(1)
+    if os.path.exists(STATE + "/crash"): say("Error: fake crash"); sys.exit(3)
+    while os.path.exists(STATE + "/hang") and not stop: time.sleep(.1)
     try: sys.stdout.buffer.write(frames[i % 2]); sys.stdout.buffer.flush()
     except BrokenPipeError: os._exit(0)
     i += 1
@@ -54,6 +65,11 @@ while True:
         if line.startswith("SET "): time.sleep(.4); setting(*line.split()[1:3]); state(); say("SETDONE " + line.split()[1])
     if "SHOOT" in cmd:
         say("PRESSED")
+        if os.path.exists(STATE + "/die-on-shoot"):
+            os.remove(STATE + "/die-on-shoot")
+            open(STATE + "/nocamera-until", "w").write(str(int(time.time()) + 3))
+            open(f"{inbox}/DSC{n + 1:05d}.ARW.part", "wb").write(frames[0][:len(frames[0]) // 2])
+            say("Error: No camera found. The connection was lost."); sys.exit(1)
         for k in range(series()): picture(now + k * .3)
     if os.path.exists(STATE + "/press"): os.remove(STATE + "/press"); picture(now)
     for job in [j for j in ready if j[0] <= now]:
