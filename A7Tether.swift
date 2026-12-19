@@ -1504,6 +1504,7 @@ struct ContentView: View {
             ForEach(Camera.editable) { SettingMenu(cam: cam, item: $0) }
             Spacer()
             LooksButton()
+            ClientButton()
             Toggle(isOn: $grid) { Image(systemName: "grid") }.toggleStyle(.button).help("Gitter i tredjedele")
             Menu {
                 Picker("Drej live view", selection: $rotation) {
@@ -1676,7 +1677,7 @@ enum SelfTest {
             }
 
             if env["A7TETHER_LATEST"] != nil { onMain { prefs.set(true, forKey: "showLatest") } }
-            if ["snapshot", "zoom", "looks"].contains(mode) {
+            if ["snapshot", "zoom", "looks", "client"].contains(mode) {
                 check(wait(20) { cam.frame != nil }, "live view shows a frame")
             } else if mode == "real" {
                 check(wait(40) { cam.frame != nil }, "live view shows a frame (\(onMain { cam.status }))")
@@ -1893,6 +1894,7 @@ enum SelfTest {
                 check(Profiles.load(a7)?.shutterTested == true && Profiles.load(a7)?.helper == CameraProfile.fastSony, "A7 II profile saved")
             }
 
+            if mode == "client" { ClientSelfTest.run(cam, check: check, wait: wait) }  // ClientSelfTest.swift
             if env["A7TETHER_PAGE"] == "library" { onMain { Page.shared.library = true } }
             // LooksSelfTest checks .cube files and the LUT folder (A7TETHER_LUTDIR). False: no looks to test further.
             if mode == "looks", LooksSelfTest.run(check: check) {
@@ -2013,5 +2015,6 @@ struct OpenTetherApp: App {
         WindowGroup(appName) {
             RootView().onAppear { Camera.shared.start() }
         }
+        .commands { ClientCommands() }
     }
 }

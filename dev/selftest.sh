@@ -42,7 +42,7 @@ if clang -O2 -Wall -Wextra -Wno-unused-function "$DEV/camlive-test.c" -I"$BREW/i
     -o "$OUT/camlive-test"; then "$OUT/camlive-test" "$OUT" || fails=$((fails + 1)); else fails=$((fails + 1)); fi
 runapp() { # mode logname [extra env...]
   local mode=$1 name=$2; shift 2
-  local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ]; } && root="$OUT/zoom"
+  local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ] || [ "$mode" = client ]; } && root="$OUT/zoom"
   [ "$mode" = generic ] && root="$OUT/generic"
   env "$@" A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$root" A7TETHER_SELFTEST="$mode" \
     A7TETHER_SNAPSHOT="$OUT/$name.png" "$APP" ${APPARGS[@]+"${APPARGS[@]}"} </dev/null >"$OUT/$name.log" 2>&1 &
@@ -76,6 +76,8 @@ if [ -d "$HOME/Movies/LUTS/SONY_A7II_CUSTOM" ]; then
   echo "== looks from ~/Movies/LUTS"
   runapp looks looks-alle A7TETHER_LUTDIR="$HOME/Movies/LUTS" A7TETHER_EXPECT_LOOKS=215 A7TETHER_LOOK=Food_4
 fi
+echo "== client window (Klientvisning)"
+runapp client client A7TETHER_LUTDIR="$LUTDIR"
 echo "== page with all pictures"
 runapp snapshot library A7TETHER_PAGE=library
 echo "== another brand: fake Canon on camlive"
