@@ -483,7 +483,7 @@ struct LibraryView: View {
 }
 
 private struct LibrarySizeSlider: View {
-    @AppStorage("libraryTile") private var tile = 190.0
+    @AppStorage("libraryTile", store: prefs) private var tile = 190.0
 
     var body: some View {
         HStack(spacing: 6) {
@@ -607,7 +607,7 @@ private struct LibraryNameSheet: View {
 private struct LibraryGrid: View {
     @ObservedObject var model: LibraryModel
     @ObservedObject var store: PhotoStore
-    @AppStorage("libraryTile") private var tile = 190.0
+    @AppStorage("libraryTile", store: prefs) private var tile = 190.0
 
     var body: some View {
         GeometryReader { geo in

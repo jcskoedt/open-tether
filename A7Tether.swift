@@ -48,6 +48,7 @@ let prefs: UserDefaults = {
         if Bundle.main.bundleIdentifier != oldPrefsDomain { copyOldPrefs(into: .standard) }
         return .standard
     }
+    // Nothing from an earlier run may decide this one.
     d.removePersistentDomain(forName: testSuite)
     return d
 }()
@@ -2044,14 +2045,22 @@ enum SelfTest {
                 check(wait(30) { looks.saved?.lastPathComponent.contains("(2)") == true }, "saving again does not overwrite")
             }
             if mode == "zoom" {
+                // Z works on the stage the user sees: wait until the live stage is there (as for the picture below).
+                check(wait(10) { cam.connected && Zoom.shared.view != nil && Zoom.shared.file == nil }, "live view stage shown")
                 onMain { Zoom.shared.toggle() }
                 check(wait(5) { abs(Zoom.shared.scale - 3) < 0.01 }, "live view zooms to 3 times")
                 onMain { Zoom.shared.view?.zoom(by: 1.2, at: nil) }
                 check(liveResumes() && onMain { abs(Zoom.shared.scale - 3.6) < 0.01 }, "zoom holds while live view runs (\(onMain { Zoom.shared.scale }))")
                 if let path = env["A7TETHER_LIVESHOT"] { onMain { windowPicture(path) } }
-                // Needs A7TETHER_ROOT with at least two pictures in today's folder.
-                check(wait(20) { cam.shots.count >= 2 }, "two pictures to look at")
-                onMain { cam.show(cam.shots[0]) }
+                // Needs A7TETHER_ROOT with at least two large (camera size) pictures in today's folder, next to each other.
+                // Smaller pictures left there by other runs (ghost, looks, client) are skipped.
+                func large(_ s: Shot) -> Bool {
+                    guard let src = CGImageSourceCreateWithURL(s.display as CFURL, nil),
+                          let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] else { return false }
+                    return (p[kCGImagePropertyPixelWidth] as? Int ?? 0) >= 4000
+                }
+                check(wait(20) { cam.shots.filter(large).count >= 2 }, "two pictures to look at")
+                onMain { cam.show(cam.shots.first(where: large)!) }
                 check(wait(10) { cam.shownPhoto != nil && Zoom.shared.view != nil }, "large picture shown")
                 usleep(700_000)
                 check(onMain { !Zoom.shared.zoomed }, "starts with the whole picture")

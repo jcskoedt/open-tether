@@ -14,6 +14,9 @@ final class Zoom: ObservableObject {
     @Published fileprivate(set) var percent = 0
     /// The file on screen; nil for live view and pictures still on their way.
     @Published fileprivate(set) var file: URL?
+    /// The zoom and spot the view must keep. Set at once (main thread); `scale` and `percent` follow one turn later,
+    /// because they may change while SwiftUI is updating. A layout in between must restore this, not the old `scale`.
+    fileprivate var wanted: CGFloat = 1
     fileprivate var center = CGPoint(x: 0.5, y: 0.5)
     fileprivate(set) weak var view: ZoomScrollView?
 
@@ -21,6 +24,7 @@ final class Zoom: ObservableObject {
 
     func reset() {
         center = CGPoint(x: 0.5, y: 0.5)
+        wanted = 1
         if scale != 1 { scale = 1 }
         view?.restore()
     }
@@ -29,8 +33,7 @@ final class Zoom: ObservableObject {
     func step(_ factor: CGFloat) { view?.zoom(by: factor, at: nil) }
 
     fileprivate func attach(_ v: ZoomScrollView) { view = v }
-    fileprivate func set(_ newScale: CGFloat, _ newPercent: Int, _ newCenter: CGPoint) {
-        center = newCenter
+    fileprivate func set(_ newScale: CGFloat, _ newPercent: Int) {
         if abs(scale - newScale) > 0.001 { scale = newScale }
         if percent != newPercent { percent = newPercent }
     }
@@ -216,7 +219,7 @@ final class ZoomScrollView: NSScrollView {
         restoring = true
         maxMagnification = max(8, actualSize * 4)
         let z = Zoom.shared
-        magnification = z.scale
+        magnification = z.wanted
         let c = CGPoint(x: z.center.x * canvas.frame.width, y: z.center.y * canvas.frame.height)
         let seen = contentView.bounds.size
         contentView.scroll(to: contentView.constrainBoundsRect(
@@ -241,10 +244,14 @@ final class ZoomScrollView: NSScrollView {
             ? CGPoint(x: min(max(b.midX / canvas.frame.width, 0), 1), y: min(max(b.midY / canvas.frame.height, 0), 1))
             : CGPoint(x: 0.5, y: 0.5)
         let scale = magnification, percent = Int((scale / actualSize * 100).rounded())
+        if Zoom.shared.view === self {
+            Zoom.shared.wanted = scale
+            Zoom.shared.center = c
+        }
         // May be called while SwiftUI is updating its views.
         DispatchQueue.main.async {
             guard Zoom.shared.view === self else { return }
-            Zoom.shared.set(scale, percent, c)
+            Zoom.shared.set(scale, percent)
         }
         if scale > 1.01 { loadAllPixels() }
     }
@@ -266,6 +273,12 @@ final class ZoomScrollView: NSScrollView {
     func zoom(by factor: CGFloat, at point: NSPoint?) {
         let b = contentView.bounds
         let to = min(max(magnification * factor, minMagnification), maxMagnification)
+        guard canvas.frame.width > 0 else {
+            // Not laid out yet: keep the wish, the first layout restores it.
+            Zoom.shared.wanted = to < 1.02 ? 1 : to
+            DispatchQueue.main.async { Zoom.shared.set(Zoom.shared.wanted, 0) }
+            return
+        }
         setMagnification(to < 1.02 ? 1 : to, centeredAt: point ?? NSPoint(x: b.midX, y: b.midY))
         remember()
     }
