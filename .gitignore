@@ -1,0 +1,7 @@
+A7 Tether.app/
+*.zip
+.DS_Store
+looks.bin
+dev/test-out/
+dev/test-run.txt
+dev/fake-state/

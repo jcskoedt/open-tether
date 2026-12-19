@@ -1,0 +1,106 @@
+#!/bin/bash
+# Builds the app and tests every feature against the fake camera. No real camera needed.
+# Output: dev/test-out/ (logs and window snapshots). Exit code = number of failed checks.
+set -u
+DEV="$(cd "$(dirname "$0")" && pwd)"
+APP="$DEV/../A7 Tether.app/Contents/MacOS/A7Tether"
+OUT="$DEV/test-out"
+FAKE="$DEV/fake-gphoto2.sh"
+LIVE="$DEV/fake-a7live.py"
+CAMLIVE="$DEV/fake-camlive.py"
+# Camera profiles from the tests go here, never to the user's own.
+export A7TETHER_PROFILES="$OUT/profiles"
+# The test pictures are drawn by a script, so the repo owns them.
+[ -f "$DEV/frames/1.jpg" ] && [ -f "$DEV/frames/2.jpg" ] || xcrun swift "$DEV/make-frames.swift" "$DEV/frames" || exit 98
+
+"$DEV/../build.sh" || exit 99
+rm -rf "$OUT" "$DEV/fake-state"
+mkdir -p "$OUT/photos/2026-11-28"
+cp "$DEV/frames/2.jpg" "$OUT/photos/2026-11-28/A7_20261128-101500.jpg"
+# A picture left in the inbox by a session that was cut off must be kept.
+mkdir -p "$OUT/photos/.fra-kamera"; cp "$DEV/frames/2.jpg" "$OUT/photos/.fra-kamera/DSC00001.JPG"
+
+# A folder of .cube files for the looks tests, made here: two normal LUTs in two groups and one log LUT (hidden).
+LUTDIR="$OUT/luts"
+/usr/bin/python3 - "$LUTDIR" <<'PY'
+import os, sys
+for rel, f in [("Varm/varm.cube", lambda r, g, b: (min(r + .1, 1), g, b * .9)), ("Kold/kold.cube", lambda r, g, b: (r * .9, g, min(b + .1, 1))),
+               ("S-Log3/flad.cube", lambda r, g, b: (r, g, b))]:
+    path = os.path.join(sys.argv[1], rel); os.makedirs(os.path.dirname(path), exist_ok=True)
+    n = 17
+    with open(path, "w") as out:
+        out.write("LUT_3D_SIZE %d\n" % n)
+        for b in range(n):
+            for g in range(n):
+                for r in range(n): out.write("%.6f %.6f %.6f\n" % f(r / (n - 1), g / (n - 1), b / (n - 1)))
+PY
+
+fails=0
+echo "== camlive picture queue (no camera is opened)"
+BREW="$(brew --prefix 2>/dev/null || echo /opt/homebrew)"
+if clang -O2 -Wall -Wextra -Wno-unused-function "$DEV/camlive-test.c" -I"$BREW/include" -L"$BREW/lib" -lgphoto2 -lgphoto2_port \
+    -o "$OUT/camlive-test"; then "$OUT/camlive-test" "$OUT" || fails=$((fails + 1)); else fails=$((fails + 1)); fi
+runapp() { # mode logname [extra env...]
+  local mode=$1 name=$2; shift 2
+  local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ]; } && root="$OUT/zoom"
+  [ "$mode" = generic ] && root="$OUT/generic"
+  env "$@" A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$root" A7TETHER_SELFTEST="$mode" \
+    A7TETHER_SNAPSHOT="$OUT/$name.png" "$APP" ${APPARGS[@]+"${APPARGS[@]}"} </dev/null >"$OUT/$name.log" 2>&1 &
+  local pid=$!
+  ( sleep 150; kill "$pid" 2>/dev/null ) &
+  local dog=$!
+  wait "$pid"
+  kill "$dog" 2>/dev/null
+  grep '^SELFTEST' "$OUT/$name.log"
+  grep -q 'SELFTEST DONE failures=0' "$OUT/$name.log" || fails=$((fails + 1))
+}
+
+echo "== with camera (grid + 4:5 guide, set for this launch only)"
+APPARGS=(-grid '<true/>' -crop '4:5')
+runapp camera camera
+echo "== upright live view (rotated 90°, 9:16 guide)"
+APPARGS=(-rotation '<integer>90</integer>' -crop '9:16' -grid '<true/>')
+runapp snapshot upright
+APPARGS=()
+echo "== newest picture instead of live view"
+runapp snapshot latest A7TETHER_LATEST=1
+echo "== zoom"
+mkdir -p "$OUT/zoom/$(date +%Y-%m-%d)"; for i in 1 2; do sips -z 4000 6000 "$DEV/frames/$i.jpg" --out "$OUT/zoom/$(date +%Y-%m-%d)/$i.jpg" >/dev/null; done  # as large as the camera's
+runapp zoom zoom
+echo "== looks (LUT folder made by the test)"
+runapp looks looks A7TETHER_LUTDIR="$LUTDIR" A7TETHER_EXPECT_LOOKS=2
+echo "== looks with no LUT folder chosen"
+runapp looks looks-tom
+# The owner's own LUTs, if they are on this Mac (read only): 207 + 8 normal ones, the log ones hidden.
+if [ -d "$HOME/Movies/LUTS/SONY_A7II_CUSTOM" ]; then
+  echo "== looks from ~/Movies/LUTS"
+  runapp looks looks-alle A7TETHER_LUTDIR="$HOME/Movies/LUTS" A7TETHER_EXPECT_LOOKS=215 A7TETHER_LOOK=Food_4
+fi
+echo "== page with all pictures"
+runapp snapshot library A7TETHER_PAGE=library
+echo "== another brand: fake Canon on camlive"
+runapp generic generic FAKE_MODEL="Canon EOS 5D Mark IV"
+echo "== no camera"
+runapp nocamera nocamera FAKE_NO_CAMERA=1
+
+echo "== kill (SIGTERM) stops live view"
+A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$OUT/photos" "$APP" </dev/null >"$OUT/sigterm.log" 2>&1 &
+pid=$!
+sleep 6
+before=$(pgrep -f dev/fake-a7live | wc -l | tr -d ' ')
+# Quit while a picture is on its way: it must still be saved.
+count() { find "$OUT/photos" -maxdepth 2 -iname "A7_*.arw" | wc -l | tr -d ' '; }
+n=$(count); mkdir -p "$DEV/fake-state"; touch "$DEV/fake-state/press"; sleep 1
+kill "$pid"; sleep 4
+echo "picture on its way when quitting: $n -> $(count) RAW files"
+[ "$(count)" -eq $((n + 1)) ] || fails=$((fails + 1))
+after=$(pgrep -f dev/fake-a7live | wc -l | tr -d ' ')
+echo "live view processes: before kill $before, after $after"
+[ "$before" -ge 1 ] && [ "$after" -eq 0 ] || fails=$((fails + 1))
+
+echo "== leftovers after all runs: $(pgrep -f dev/fake- | wc -l | tr -d ' ') (want 0)"
+pgrep -f dev/fake- >/dev/null && fails=$((fails + 1))
+echo "== saved test photos:"; ls "$OUT/photos"/* "$OUT/generic"/*
+echo "== camera profiles:"; ls "$OUT/profiles"
+echo "FAILED RUNS/CHECKS: $fails"
+exit $fails
