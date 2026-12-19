@@ -1,11 +1,15 @@
 #!/bin/bash
 # Fake gphoto2 for testing Open Tether without a camera. Mimics the commands the app uses.
 # FAKE_NO_CAMERA=1 simulates an unplugged camera. FAKE_MODEL: the model --auto-detect reports (default the A7 II).
+# Reconnect tests: dev/fake-state/nocamera (unplugged now), nocamera-until (epoch seconds: unplugged until then),
+# nocamera-quiet (unplugged, but a hung helper does not notice).
 DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE="$DIR/fake-state"
 mkdir -p "$STATE"
 
-if [ -n "${FAKE_NO_CAMERA:-}" ]; then
+until=$(cat "$STATE/nocamera-until" 2>/dev/null)
+if [ -n "${FAKE_NO_CAMERA:-}" ] || [ -e "$STATE/nocamera" ] || [ -e "$STATE/nocamera-quiet" ] ||
+   { [ -n "$until" ] && [ "$(date +%s)" -lt "$until" ]; }; then
   # The real gphoto2 answers in Danish on a Danish Mac unless the app asks for English.
   if [ "${LC_ALL:-}" = C ]; then echo "*** Error: No camera found. ***" >&2
   else echo "*** Fejl: Intet kamera fundet. ***" >&2; fi

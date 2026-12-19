@@ -199,6 +199,7 @@ final class Camera: ObservableObject {
                 return
             }
             self.killLeftoverLiveView()
+            Reconnect.shared.watch(on: self.queue, check: { self.checkStall() }, wake: { self.woke() })
             self.startLive()
         }
     }
@@ -208,11 +209,15 @@ final class Camera: ObservableObject {
     private func startLive() {
         guard helper == nil, !pausedLive, !shuttingDown else { return }
         if found == nil {
-            setStatus("Leder efter kameraet…")
+            let waiting = Reconnect.shared.waiting  // the status says what is wrong; keep it
+            if !waiting { setStatus("Leder efter kameraet…") }
             if let f = FoundCamera(autoDetect: run(["--auto-detect"], timeout: 15)) {
                 found = f
                 let general = forceGeneric || !f.isA7II
                 DispatchQueue.main.async { self.met(f, general: general) }
+            } else if waiting, !Reconnect.shared.poll() {
+                scheduleRetry()  // a cheap look: no camera yet
+                return
             }
         }
         // A camera --auto-detect did not see goes the A7 II way, which also tells what is wrong.
@@ -286,6 +291,7 @@ final class Camera: ObservableObject {
             try p.run()
             helper = p
             helperInput = input.fileHandleForWriting
+            Reconnect.shared.helperStarted()
             setStatus("Starter live view…")
         } catch {
             setStatus("Kunne ikke starte live view: \(error.localizedDescription)")
@@ -335,6 +341,7 @@ final class Camera: ObservableObject {
                 if fps == nil {
                     // No pictures will come, but shots and settings still work.
                     self.connected = true
+                    self.cameraBack()
                     self.status = "Kameraet giver ikke live view over USB. Du kan stadig tage billeder og styre det herfra."
                 }
                 self.liveViewTested(fps: fps, reason: fps == nil ? String(rest.dropFirst(5)) : nil)
@@ -388,6 +395,7 @@ final class Camera: ObservableObject {
         }
         if buffer.count > 30_000_000 { buffer = Data() }
         if let f = latest, let img = NSImage(data: f) {
+            Reconnect.shared.frame()
             DispatchQueue.main.async {
                 self.live.image = img
                 self.framesShown += 1
@@ -399,7 +407,7 @@ final class Camera: ObservableObject {
                         self.liveViewTested(fps: Double(self.framesShown - n) / 2, reason: nil)
                     }
                 }
-                if !self.connected { self.connected = true }
+                if !self.connected { self.connected = true; self.cameraBack() }
                 if self.status != "Live view" { self.status = "Live view" }
             }
         }
@@ -410,11 +418,13 @@ final class Camera: ObservableObject {
         helper = nil
         helperInput = nil
         collectFromCamera()
-        DispatchQueue.main.async { self.arriving = nil }
+        keepWhatCame()
         if shuttingDown || pausedLive { return }
         let log = String(decoding: liveLog, as: UTF8.self)
         if let problem = Self.connectionProblem(log) {
             cameraLost(problem)
+        } else if FoundCamera(autoDetect: runOnce(["--auto-detect"], timeout: 5)) == nil {
+            cameraLost(Self.connectionProblem("No camera found") ?? "")  // unplugged or switched off
         } else {
             // Often just the camera needing a moment after a shot; retrying fixes it.
             setStatus("Venter på live view fra kameraet… (\(Self.lastErrorLine(log)))")
@@ -426,7 +436,7 @@ final class Camera: ObservableObject {
     private func cameraLost(_ text: String) {
         settingsLoaded = false
         found = nil  // maybe another camera next time
-        setStatus(text)
+        setStatus(Reconnect.shared.lostText(text))
         DispatchQueue.main.async {
             self.live.image = nil
             self.connected = false
@@ -438,10 +448,48 @@ final class Camera: ObservableObject {
     private func scheduleRetry() {
         guard !retryScheduled else { return }
         retryScheduled = true
-        queue.asyncAfter(deadline: .now() + 2) {
+        Reconnect.shared.failed()
+        queue.asyncAfter(deadline: .now() + Reconnect.shared.delay) {  // 2 s, after a minute 5 s
             self.retryScheduled = false
             self.startLive()
         }
+    }
+
+    // MARK: Reconnect (when and what to say is in Reconnect.swift)
+
+    /// Camera queue. The helper is gone: keep what came, and report a picture that was cut off as failed.
+    private func keepWhatCame() {
+        let cut = partSize() != nil
+        rescueHalfFiles()
+        DispatchQueue.main.async {
+            self.arriving = nil
+            if cut || (self.busy && !self.changing) {
+                Reconnect.shared.cutOff()
+                self.fetchFailed(Reconnect.cutOffText)
+            }
+        }
+    }
+
+    /// Camera queue, every 2 s. Live view stopped but the helper did not end (cable pulled, camera asleep):
+    /// if --auto-detect no longer sees the camera, stop the helper and wait for the camera. Not during a shot.
+    private func checkStall() {
+        guard let p = helper, p.isRunning, !pausedLive, !shuttingDown, Date() > shotUntil, Reconnect.shared.stalled else { return }
+        guard FoundCamera(autoDetect: runOnce(["--auto-detect"], timeout: 5)) == nil else { Reconnect.shared.calm(); return }
+        setStatus(Reconnect.lostText)
+        stopLive()  // still waits for a picture on its way
+        keepWhatCame()
+        cameraLost(Self.connectionProblem("No camera found") ?? "")
+    }
+
+    /// Camera queue. The Mac woke from sleep: look for the camera at once.
+    private func woke() {
+        guard helper == nil, !pausedLive, !shuttingDown else { return }
+        startLive()
+    }
+
+    /// Main thread. Live view (or the camera) works again.
+    private func cameraBack() {
+        if let m = Reconnect.shared.back(message) { message = m }
     }
 
     /// Half files from a connection that was cut off are kept under a name that says so: the start of a RAW
@@ -1728,6 +1776,8 @@ enum SelfTest {
                         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
                     }
                 }
+            } else if mode == "reconnect" {
+                ReconnectSelfTest.run(cam, check: check)
             } else if mode == "generic" {
                 let model = env["FAKE_MODEL"] ?? "Canon EOS 5D Mark IV"
                 check(wait(20) { cam.message.hasPrefix("Nyt kamera: \(model)") }, "new camera announced (\(onMain { cam.message }))")
