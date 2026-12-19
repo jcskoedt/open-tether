@@ -1,9 +1,17 @@
 #!/bin/bash
 # Builds the app and tests every feature against the fake camera. No real camera needed.
+# SELFTEST_APP=<path to an Open Tether.app> tests that app instead and builds nothing: deps/ and Homebrew are not needed
+# (the GitHub workflow older-macos.yml does this on older versions of macOS).
 # Output: dev/test-out/ (logs and window snapshots). Exit code = number of failed checks.
 set -u
 DEV="$(cd "$(dirname "$0")" && pwd)"
-APP="$DEV/../Open Tether.app/Contents/MacOS/OpenTether"
+DEPS="$DEV/../deps"
+BUNDLE="${SELFTEST_APP:-$DEV/../Open Tether.app}"
+if [ -n "${SELFTEST_APP:-}" ]; then
+  BUNDLE="$(cd "$SELFTEST_APP" 2>/dev/null && pwd)" && [ -x "$BUNDLE/Contents/MacOS/OpenTether" ] \
+    || { echo "ERROR: no Open Tether app at SELFTEST_APP=$SELFTEST_APP" >&2; exit 97; }
+fi
+APP="$BUNDLE/Contents/MacOS/OpenTether"
 OUT="$DEV/test-out"
 FAKE="$DEV/fake-gphoto2.sh"
 LIVE="$DEV/fake-a7live.py"
@@ -15,7 +23,8 @@ export A7TETHER_FAKE_USB="$DEV/fake-state/usb-gone"
 # The test pictures are drawn by a script, so the repo owns them.
 [ -f "$DEV/frames/1.jpg" ] && [ -f "$DEV/frames/2.jpg" ] || xcrun swift "$DEV/make-frames.swift" "$DEV/frames" || exit 98
 
-"$DEV/../build.sh" || exit 99
+if [ -n "${SELFTEST_APP:-}" ]; then echo "== testing $BUNDLE on macOS $(sw_vers -productVersion), nothing is built"
+else "$DEV/../build.sh" || exit 99; fi
 rm -rf "$OUT" "$DEV/fake-state"
 mkdir -p "$OUT/photos/2026-11-28"
 cp "$DEV/frames/2.jpg" "$OUT/photos/2026-11-28/A7_20261128-101500.jpg"
@@ -39,8 +48,9 @@ PY
 
 fails=0
 echo "== camlive picture queue (no camera is opened)"
-BREW="$(brew --prefix 2>/dev/null || echo /opt/homebrew)"
-if clang -O2 -Wall -Wextra -Wno-unused-function "$DEV/camlive-test.c" -I"$BREW/include" -L"$BREW/lib" -lgphoto2 -lgphoto2_port \
+if [ ! -f "$DEPS/include/gphoto2/gphoto2.h" ]; then
+  echo "SKIPPED: camlive-test needs libgphoto2 in deps/ (build-deps.sh), which is not here"
+elif clang -O2 -Wall -Wextra -Wno-unused-function "$DEV/camlive-test.c" -I"$DEPS/include" -L"$DEPS/lib" -lgphoto2 -lgphoto2_port \
     -o "$OUT/camlive-test"; then "$OUT/camlive-test" "$OUT" || fails=$((fails + 1)); else fails=$((fails + 1)); fi
 runapp() { # mode logname [extra env...]
   local mode=$1 name=$2; shift 2
@@ -123,5 +133,6 @@ echo "== leftovers after all runs: $(pgrep -f dev/fake- | wc -l | tr -d ' ') (wa
 pgrep -f dev/fake- >/dev/null && fails=$((fails + 1))
 echo "== saved test photos:"; ls "$OUT/photos"/* "$OUT/generic"/*
 echo "== camera profiles:"; ls "$OUT/profiles"
+echo "SELFTEST lines: $(cat "$OUT"/*.log | grep -c '^SELFTEST PASS') PASS, $(cat "$OUT"/*.log | grep -c '^SELFTEST FAIL') FAIL"
 echo "FAILED RUNS/CHECKS: $fails"
 exit $fails

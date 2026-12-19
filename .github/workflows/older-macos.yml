@@ -1,0 +1,81 @@
+# Tests a finished release on older versions of macOS than the Mac it was built on. Nothing is built here.
+# Start it by hand: Actions > Older macOS > Run workflow, with the release's tag. The release may still be a draft.
+name: Older macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v0.9.2 (a draft works too)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # GitHub only shows draft releases to those who may write; this job only downloads
+    steps:
+      - name: Download Open-Tether.zip from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern Open-Tether.zip --output Open-Tether.zip
+          sha256sum Open-Tether.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: Open-Tether.zip  # still zipped: an artifact would lose the programs' permissions
+          if-no-files-found: error
+
+  test:
+    needs: download
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]  # all Apple silicon
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: download
+      - name: Unpack
+        run: |
+          sw_vers; uname -m; xcrun --show-sdk-version
+          mkdir -p app logs
+          ditto -x -k download/Open-Tether.zip app
+          found="$(find "$PWD/app" -maxdepth 3 -name 'Open Tether.app' -type d | head -1)"
+          [ -n "$found" ] || { echo "No Open Tether.app in the zip"; exit 1; }
+          echo "SELFTEST_APP=$found" >>"$GITHUB_ENV"
+      - name: Check the app's files
+        shell: bash
+        run: |
+          set -o pipefail
+          dev/check-app.sh "$SELFTEST_APP" 2>&1 | tee logs/check-app.txt
+      - name: Self-test against the fake cameras
+        if: ${{ !cancelled() && env.SELFTEST_APP != '' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          dev/selftest.sh 2>&1 | tee logs/selftest.txt
+      - name: Crash reports
+        if: ${{ !cancelled() }}
+        run: cp -R ~/Library/Logs/DiagnosticReports logs/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: logs-${{ matrix.os }}
+          include-hidden-files: false
+          path: |
+            logs/
+            dev/test-out/*.log
+            dev/test-out/*.png
