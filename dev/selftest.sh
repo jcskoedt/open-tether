@@ -42,7 +42,7 @@ if clang -O2 -Wall -Wextra -Wno-unused-function "$DEV/camlive-test.c" -I"$BREW/i
     -o "$OUT/camlive-test"; then "$OUT/camlive-test" "$OUT" || fails=$((fails + 1)); else fails=$((fails + 1)); fi
 runapp() { # mode logname [extra env...]
   local mode=$1 name=$2; shift 2
-  local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ] || [ "$mode" = client ]; } && root="$OUT/zoom"
+  local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ] || [ "$mode" = client ] || [ "$mode" = ghost ]; } && root="$OUT/zoom"
   [ "$mode" = generic ] && root="$OUT/generic"
   [ "$mode" = reconnect ] && root="$OUT/reconnect"
   env "$@" A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$root" A7TETHER_SELFTEST="$mode" \
@@ -68,6 +68,10 @@ runapp snapshot latest A7TETHER_LATEST=1
 echo "== zoom"
 mkdir -p "$OUT/zoom/$(date +%Y-%m-%d)"; for i in 1 2; do sips -z 4000 6000 "$DEV/frames/$i.jpg" --out "$OUT/zoom/$(date +%Y-%m-%d)/$i.jpg" >/dev/null; done  # as large as the camera's
 runapp zoom zoom
+echo "== ghost overlay over live view (4:5 guide and grid above it)"
+APPARGS=(-grid '<true/>' -crop '4:5')
+runapp ghost ghost
+APPARGS=()
 echo "== looks (LUT folder made by the test)"
 runapp looks looks A7TETHER_LUTDIR="$LUTDIR" A7TETHER_EXPECT_LOOKS=2
 echo "== looks with no LUT folder chosen"
