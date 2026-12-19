@@ -90,14 +90,20 @@ final class Ghost: ObservableObject {
     }
 
     /// No EXIF turn: live view comes from the sensor the same way, and is turned by the live view rotation.
+    /// A downscaled decode: the preview inside the file when it is large enough (a RAW file's), so a RAW file is
+    /// not developed in full for every new picture. Else (a JPEG's tiny EXIF preview) the picture, decoded small.
     static func read(_ url: URL, maxPixels: Int = 1600) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        let opts: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: false,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+        func thumb(always: Bool) -> CGImage? {
+            let opts: [CFString: Any] = [
+                always ? kCGImageSourceCreateThumbnailFromImageAlways : kCGImageSourceCreateThumbnailFromImageIfAbsent: true,
+                kCGImageSourceCreateThumbnailWithTransform: false,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            ]
+            return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+        }
+        if let embedded = thumb(always: false), max(embedded.width, embedded.height) >= min(maxPixels, 1000) { return embedded }
+        return thumb(always: true)
     }
 
     /// The reference turned like live view and fitted to the live picture's pixel size. Off the main thread, once per size.
@@ -160,6 +166,7 @@ final class GhostLayer {
         size = pixels
         rotation = newRotation
         fittedFrom = nil
+        fitted = nil  // the old fit would show stretched to the new shape until the new one is ready
         apply()
     }
 
