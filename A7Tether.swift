@@ -1425,9 +1425,10 @@ struct LiveZoomStage: View {
     let rotation: Int
     let grid: Bool
     let crop: CropGuide
+    var ghost = false  // only the camera page shows the ghost overlay
 
     var body: some View {
-        if let f = live.image { ZoomStage(image: f.turned(rotation), url: nil, live: true, grid: grid, crop: crop) }
+        if let f = live.image { ZoomStage(image: f.turned(rotation), url: nil, live: true, grid: grid, crop: crop, ghost: ghost ? rotation : nil) }
     }
 }
 
@@ -1516,9 +1517,12 @@ struct ContentView: View {
                     ForEach(CropGuide.allCases) { Text($0.rawValue).tag($0.rawValue) }
                 }
                 .pickerStyle(.inline)
+                Divider()
+                GhostMenu()
             } label: { Text("Visning") }
             .fixedSize()
-            .help("Drej live view, og vis hvor billedet beskæres")
+            .background(GhostKey())
+            .help("Drej live view, vis hvor billedet beskæres, og spøgelsesbillede")
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
     }
@@ -1536,7 +1540,8 @@ struct ContentView: View {
             } else if showLatest {
                 LatestStage(cam: cam, grid: grid, crop: guide)
             } else if cam.connected && cam.frame != nil {
-                LiveZoomStage(live: cam.live, rotation: rotation, grid: grid, crop: guide)
+                LiveZoomStage(live: cam.live, rotation: rotation, grid: grid, crop: guide, ghost: true)
+                    .overlay(alignment: .topLeading) { GhostControls() }
             } else {
                 VStack(spacing: 10) {
                     Image(systemName: "camera").font(.system(size: 40))
@@ -1562,6 +1567,7 @@ struct ContentView: View {
                     .font(.callout).foregroundColor(.white)
                 Spacer()
                 StarButton(cam: cam, shot: shot)
+                GhostPinButton(url: (cam.current(shot) ?? shot).display)
                 Button("Åbn i Preview") { cam.open(shot) }
                 Button("Vis i Finder") { cam.reveal(shot) }
                 Button(showLatest ? "Tilbage til seneste" : "Tilbage til live view") { cam.backToLive() }
@@ -1676,7 +1682,7 @@ enum SelfTest {
             }
 
             if env["A7TETHER_LATEST"] != nil { onMain { prefs.set(true, forKey: "showLatest") } }
-            if ["snapshot", "zoom", "looks"].contains(mode) {
+            if ["snapshot", "zoom", "looks", "ghost"].contains(mode) {
                 check(wait(20) { cam.frame != nil }, "live view shows a frame")
             } else if mode == "real" {
                 check(wait(40) { cam.frame != nil }, "live view shows a frame (\(onMain { cam.status }))")
@@ -1962,6 +1968,7 @@ enum SelfTest {
                     check(onMain { !Zoom.shared.zoomed }, "leaving the picture resets the zoom")
                 }
             }
+            if mode == "ghost" { GhostSelfTest.run(cam, check: check, wait: wait, picture: windowPicture) }
             if let path = env["A7TETHER_SNAPSHOT"] {
                 usleep(1_500_000)
                 let ok: Bool = onMain {

@@ -44,19 +44,22 @@ struct ZoomStage: View {
     var crop = CropGuide.off
     /// Live view has few pixels of its own, so it is measured in times enlarged instead of percent.
     var live = false
+    /// The live view rotation when the ghost overlay may show (GhostOverlay.swift); nil everywhere else.
+    var ghost: Int?
     @ObservedObject private var zoom = Zoom.shared
 
-    init(image: NSImage, url: URL?, live: Bool = false, grid: Bool = false, crop: CropGuide = .off) {
+    init(image: NSImage, url: URL?, live: Bool = false, grid: Bool = false, crop: CropGuide = .off, ghost: Int? = nil) {
         self.image = image
         self.url = url
         self.live = live
         self.grid = grid
         self.crop = crop
+        self.ghost = ghost
     }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            ZoomSurface(image: image, url: url, live: live)
+            ZoomSurface(image: image, url: url, live: live, ghost: ghost)
             if !zoom.zoomed && (grid || crop != .off) {
                 GeometryReader { geo in
                     Canvas { ctx, _ in drawGuides(&ctx, rect: fittedRect(image.size, in: geo.size), grid: grid, crop: crop) }
@@ -86,9 +89,10 @@ private struct ZoomSurface: NSViewRepresentable {
     let image: NSImage
     let url: URL?
     let live: Bool
+    let ghost: Int?
 
     func makeNSView(context: Context) -> ZoomScrollView { ZoomScrollView() }
-    func updateNSView(_ view: ZoomScrollView, context: Context) { view.show(image, url: url, live: live) }
+    func updateNSView(_ view: ZoomScrollView, context: Context) { view.show(image, url: url, live: live); view.setGhost(ghost) }
     static func dismantleNSView(_ view: ZoomScrollView, coordinator: ()) { view.close() }
 }
 
@@ -105,6 +109,8 @@ final class ZoomScrollView: NSScrollView {
     private var observers: [NSObjectProtocol] = []
     private var original: CGImage?  // without look
     private var lookChanges: AnyCancellable?
+    private var ghost: GhostLayer?
+    private var ghostRotation = 0
 
     init() {
         super.init(frame: .zero)
@@ -136,6 +142,7 @@ final class ZoomScrollView: NSScrollView {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         lookChanges = nil
+        setGhost(nil)
         original = nil
         canvas.picture = nil
     }
@@ -168,6 +175,18 @@ final class ZoomScrollView: NSScrollView {
         original = cg
         canvas.picture = withLook(cg)
         Looks.shared.offer(cg, live: live)
+        ghost?.update(pixels: pixels, rotation: ghostRotation, frame: canvas.bounds)
+    }
+
+    /// The ghost overlay sits in the canvas, so it zooms and pans with the live picture.
+    func setGhost(_ rotation: Int?) {
+        guard let rotation, let host = canvas.layer else { ghost?.remove(); ghost = nil; return }
+        if ghost == nil {
+            canvas.layerUsesCoreImageFilters = true  // for the difference blend
+            ghost = GhostLayer(in: host)
+        }
+        ghostRotation = rotation
+        ghost?.update(pixels: pixels, rotation: rotation, frame: canvas.bounds)
     }
 
     /// A copy that was saved with a look must not get one on top.
@@ -186,6 +205,7 @@ final class ZoomScrollView: NSScrollView {
             restoring = true
             canvas.setFrameSize(size)
             restoring = false
+            ghost?.update(pixels: pixels, rotation: ghostRotation, frame: canvas.bounds)
         }
     }
 

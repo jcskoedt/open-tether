@@ -675,6 +675,7 @@ private struct LibraryCell: View {
             Button(picked ? "Fjern stjerne" : "Stjernemarkér") { act { model.setPicked(model.targets, !picked) } }
             Button("Vis i Finder") { act { model.reveal() } }
             Button("Åbn i Preview") { act { model.openInPreview() } }
+            Button("Brug som reference") { Ghost.shared.pin(item.shot.display) }
             Divider()
             Button("Slet…") { act { model.askDelete() } }
         }
@@ -733,6 +734,7 @@ private struct LibraryLarge: View {
                 }
                 .help(picked ? "Fjern stjerne (U)" : "Stjernemarkér (U)")
                 LooksButton()
+                GhostPinButton(url: item.shot.display)
                 Button("Vis i Finder") { model.reveal() }
                 Button("Åbn i Preview") { model.openInPreview() }
                 Button { model.askDelete() } label: { Label("Slet…", systemImage: "trash") }
