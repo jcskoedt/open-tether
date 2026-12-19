@@ -3,7 +3,8 @@
 # Touch dev/fake-state/press to "press the camera's own button". FAKE_NO_CAMERA=1: no camera.
 # Reconnect tests, files in dev/fake-state: nocamera / nocamera-until (as the fake gphoto2: unplugged, the helper ends),
 # crash (ends at once, not a connection problem), hang (stops sending but keeps running),
-# die-on-shoot (the next SHOOT leaves a half .part file and the camera is gone for 3 s).
+# die-on-shoot (the next SHOOT saves one whole JPG, then leaves a half .part file and the camera is gone for 3 s),
+# slow-transfer (a picture from the camera's own button that takes 18 s to fetch: a .part grows, nothing is sent).
 import os, select, shutil, signal, sys, time
 D = os.path.dirname(os.path.abspath(__file__)); STATE = D + "/fake-state"; os.makedirs(STATE, exist_ok=True)
 inbox = os.environ.get("A7TETHER_INCOMING", "")
@@ -68,10 +69,20 @@ while True:
         if os.path.exists(STATE + "/die-on-shoot"):
             os.remove(STATE + "/die-on-shoot")
             open(STATE + "/nocamera-until", "w").write(str(int(time.time()) + 3))
+            shutil.copy(f"{D}/frames/2.jpg", f"{inbox}/DSC{n + 1:05d}.JPG"); say(f"SAVED {inbox}/DSC{n + 1:05d}.JPG"); n += 1
             open(f"{inbox}/DSC{n + 1:05d}.ARW.part", "wb").write(frames[0][:len(frames[0]) // 2])
             say("Error: No camera found. The connection was lost."); sys.exit(1)
         for k in range(series()): picture(now + k * .3)
     if os.path.exists(STATE + "/press"): os.remove(STATE + "/press"); picture(now)
+    if os.path.exists(STATE + "/slow-transfer"):
+        os.remove(STATE + "/slow-transfer"); n += 1; name = f"DSC{n:05d}"; part = f"{inbox}/{name}.ARW.part"; data = frames[0]
+        with open(part, "wb") as f:
+            for k in range(18):
+                if stop: break
+                f.write(data[k * len(data) // 18:(k + 1) * len(data) // 18]); f.flush(); time.sleep(1)
+        if not stop:
+            os.rename(part, f"{inbox}/{name}.ARW"); shutil.copy(f"{D}/frames/1.jpg", f"{inbox}/{name}.JPG")
+            say(f"SAVED {inbox}/{name}.ARW"); say(f"SAVED {inbox}/{name}.JPG"); say("BATCH 2")
     for job in [j for j in ready if j[0] <= now]:
         ready.remove(job)
         _, what, name = job

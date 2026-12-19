@@ -170,6 +170,9 @@ final class Camera: ObservableObject {
     private var noCard = false  // main thread; camlive said the camera has no memory card: pictures are only on the Mac
     private var helperIsGeneric = false  // camera queue; the running helper is camlive
     private var shotUntil = Date.distantPast  // camera queue; a shot may still be going on until then (shutter time + 30 s)
+    private var usbDevice: UsbPresence.Device?  // camera queue; the camera on the bus, as the I/O Registry knows it
+    private var usbCheck = false  // camera queue; the passive USB check saw the camera when the helper started
+    private var cutOffShown = false  // main thread; the cut-off text is on screen until a new picture or a click
 
     var photoRoot: URL { photoRootFolder }
 
@@ -211,8 +214,10 @@ final class Camera: ObservableObject {
         if found == nil {
             let waiting = Reconnect.shared.waiting  // the status says what is wrong; keep it
             if !waiting { setStatus("Leder efter kameraet…") }
-            if let f = FoundCamera(autoDetect: run(["--auto-detect"], timeout: 15)) {
+            // No killall here: this runs every few seconds while waiting, and must not disturb other apps' imports.
+            if let f = FoundCamera(autoDetect: runOnce(["--auto-detect"], timeout: 15)) {
                 found = f
+                usbDevice = UsbPresence.device(atPort: f.port)
                 let general = forceGeneric || !f.isA7II
                 DispatchQueue.main.async { self.met(f, general: general) }
             } else if waiting, !Reconnect.shared.poll() {
@@ -234,7 +239,8 @@ final class Camera: ObservableObject {
         }
         if !settingsLoaded {
             setStatus("Leder efter kameraet…")
-            let log = run(["--list-all-config"], timeout: 40)
+            // Frees the camera from macOS only when one was seen: else it is just the look that says what is wrong.
+            let log = found == nil ? runOnce(["--list-all-config"], timeout: 40) : run(["--list-all-config"], timeout: 40)
             var parsed = Self.parseConfig(log)
             // Right after it is switched on, the camera answers with empty values; ask once more.
             if Self.editable.contains(where: { parsed[$0.name]?.current.hasPrefix("Unknown value") == true }) {
@@ -269,11 +275,13 @@ final class Camera: ObservableObject {
         out.fileHandleForReading.readabilityHandler = { [weak self] h in
             let d = h.availableData
             if d.isEmpty { h.readabilityHandler = nil; return }
+            Reconnect.shared.heard()
             self?.queue.async { self?.consume(d, from: p) }
         }
         err.fileHandleForReading.readabilityHandler = { [weak self] h in
             let d = h.availableData
             if d.isEmpty { h.readabilityHandler = nil; return }
+            Reconnect.shared.heard()
             self?.queue.async {
                 guard let self, self.helper === p else { return }
                 self.liveLog = Data((self.liveLog + d).suffix(20_000))
@@ -292,6 +300,7 @@ final class Camera: ObservableObject {
             helper = p
             helperInput = input.fileHandleForWriting
             Reconnect.shared.helperStarted()
+            usbCheck = UsbPresence.present(usbDevice)  // not seen now: the check cannot be trusted for this camera
             setStatus("Starter live view…")
         } catch {
             setStatus("Kunne ikke starte live view: \(error.localizedDescription)")
@@ -302,6 +311,7 @@ final class Camera: ObservableObject {
         let word = line.prefix { $0 != " " }, rest = String(line.dropFirst(word.count + 1))
         switch word {
         case "PRESSED":
+            shotUntil = max(shotUntil, Date().addingTimeInterval(30))  // also the camera's own button
             DispatchQueue.main.async { if self.busy { self.message = "Klik. Henter billedet…" } }
         case "NOFOCUS":
             DispatchQueue.main.async {
@@ -314,12 +324,13 @@ final class Camera: ObservableObject {
             let img = Self.loadImage(URL(fileURLWithPath: rest), maxPixels: 2400)
             try? FileManager.default.removeItem(atPath: rest)
             DispatchQueue.main.async {
+                self.newPicture()
                 self.arriving = img
                 self.shotArrived()
                 self.message = "Gemmer billedet…"
             }
         case "SAVED":
-            DispatchQueue.main.async { self.shotArrived(); self.shutterWorked() }
+            DispatchQueue.main.async { self.newPicture(); self.shotArrived(); self.shutterWorked() }
         case "BATCH":
             collectFromCamera()
         case "STATE":
@@ -436,6 +447,7 @@ final class Camera: ObservableObject {
     private func cameraLost(_ text: String) {
         settingsLoaded = false
         found = nil  // maybe another camera next time
+        usbDevice = nil
         setStatus(Reconnect.shared.lostText(text))
         DispatchQueue.main.async {
             self.live.image = nil
@@ -466,19 +478,55 @@ final class Camera: ObservableObject {
             if cut || (self.busy && !self.changing) {
                 Reconnect.shared.cutOff()
                 self.fetchFailed(Reconnect.cutOffText)
+                self.cutOffShown = true
             }
         }
     }
 
-    /// Camera queue, every 2 s. Live view stopped but the helper did not end (cable pulled, camera asleep):
-    /// if --auto-detect no longer sees the camera, stop the helper and wait for the camera. Not during a shot.
+    /// Main thread. A new picture is on its way or saved: the cut-off text has done its job.
+    private func newPicture() {
+        guard cutOffShown else { return }
+        cutOffShown = false
+        Reconnect.shared.cutOffDone()
+    }
+
+    /// Main thread. The user clicked the status line: a cut-off text has been seen and goes away.
+    func cutOffSeen() {
+        guard cutOffShown else { return }
+        newPicture()
+        message = ""
+    }
+
+    /// Camera queue. A picture is on its way: the camera and the helper must be left alone.
+    private func transferring() -> Bool {
+        Date() < shotUntil || partSize() != nil
+            || Self.files(in: cameraInbox).contains { Self.imageExts.contains($0.pathExtension.lowercased()) }
+    }
+
+    /// Camera queue, every 2 s. The helper runs but has gone silent (no frames, no lines). Nothing here talks on
+    /// the USB bus: the helper holds the camera. Never while a picture is on its way or the helper spoke in the last 10 s.
+    /// - Camera no longer on the bus (I/O Registry, two looks in a row): stop the helper and wait for the camera.
+    /// - Camera still there, helper silent for long: restart the helper (with backoff), without calling the camera lost.
     private func checkStall() {
-        guard let p = helper, p.isRunning, !pausedLive, !shuttingDown, Date() > shotUntil, Reconnect.shared.stalled else { return }
-        guard FoundCamera(autoDetect: runOnce(["--auto-detect"], timeout: 5)) == nil else { Reconnect.shared.calm(); return }
-        setStatus(Reconnect.lostText)
-        stopLive()  // still waits for a picture on its way
+        guard let p = helper, p.isRunning, !pausedLive, !shuttingDown else { return }
+        let r = Reconnect.shared
+        guard !transferring(), r.quiet > r.silentLimit else { r.usbSeen(); return }
+        if usbCheck, !UsbPresence.present(usbDevice) {
+            guard r.usbMissing() else { return }
+            setStatus(Reconnect.lostText)
+            stopLive()  // still waits for a picture on its way
+            keepWhatCame()
+            cameraLost(Self.connectionProblem("No camera found") ?? "")
+            return
+        }
+        r.usbSeen()
+        guard r.quiet > r.hangAfter else { return }
+        r.hungRestart()
+        setStatus("Live view svarer ikke. Starter det igen…")
+        stopLive()
         keepWhatCame()
-        cameraLost(Self.connectionProblem("No camera found") ?? "")
+        DispatchQueue.main.async { self.live.image = nil; self.connected = false }
+        scheduleRetry()
     }
 
     /// Camera queue. The Mac woke from sleep: look for the camera at once.
@@ -489,7 +537,7 @@ final class Camera: ObservableObject {
 
     /// Main thread. Live view (or the camera) works again.
     private func cameraBack() {
-        if let m = Reconnect.shared.back(message) { message = m }
+        if let m = Reconnect.shared.back() { message = m }
     }
 
     /// Half files from a connection that was cut off are kept under a name that says so: the start of a RAW
@@ -501,12 +549,13 @@ final class Camera: ObservableObject {
             if f.lastPathComponent.hasPrefix(".preview-") { try? fm.removeItem(at: f) }
             guard f.pathExtension == "part" else { continue }
             if (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 1 == 0 { try? fm.removeItem(at: f); continue }
-            let plain = f.deletingPathExtension()
-            if !fm.fileExists(atPath: plain.path), (try? fm.moveItem(at: f, to: plain)) != nil { half.append(plain) }
+            half.append(f)
         }
         guard !half.isEmpty else { return }
+        // Straight from X.ARW.part to OT_ufuldstændig_….arw: if that fails, it stays a .part and is never taken
+        // for a whole picture.
         PhotoStore.shared.withActiveFolder { dir in
-            for f in half { _ = Self.moveIn([f], to: dir, prefix: "OT_ufuldstændig_") }
+            for f in half { _ = Self.moveIn([f], to: dir, prefix: "OT_ufuldstændig_") { $0.deletingPathExtension().pathExtension } }
         }
         DispatchQueue.main.async { PhotoStore.shared.reload() }
     }
@@ -569,8 +618,8 @@ final class Camera: ObservableObject {
                 self.arriving = nil
                 self.lastShot = shot
                 self.lastThumb = thumb
-                self.message = (count == 1 ? shot.id : "\(count) billeder") + " er gemt i \(shot.display.deletingLastPathComponent().lastPathComponent)"
-                    + (self.noCard ? " (kun på Mac'en: intet hukommelseskort i kameraet)" : "")
+                if !self.cutOffShown { self.message = (count == 1 ? shot.id : "\(count) billeder") + " er gemt i \(shot.display.deletingLastPathComponent().lastPathComponent)"
+                    + (self.noCard ? " (kun på Mac'en: intet hukommelseskort i kameraet)" : "") }
                 self.refreshLatest()
             }
         }
@@ -812,6 +861,7 @@ final class Camera: ObservableObject {
     private func shoot() {
         guard !busy else { return }
         busy = true
+        newPicture()
         message = "Tager billede…"
         shotNumber += 1
         let number = shotNumber
@@ -981,8 +1031,9 @@ final class Camera: ObservableObject {
 
     /// Moves the image files of one capture into `dir` under one shared name (prefix + time),
     /// so RAW and JPEG stay together. Never overwrites. Returns the new locations.
-    static func moveIn(_ files: [URL], to dir: URL, prefix: String) -> [URL] {
-        let images = files.filter { imageExts.contains($0.pathExtension.lowercased()) }
+    /// `ext` gives a file's real extension (for X.ARW.part: ARW).
+    static func moveIn(_ files: [URL], to dir: URL, prefix: String, ext: (URL) -> String = { $0.pathExtension }) -> [URL] {
+        let images = files.filter { imageExts.contains(ext($0).lowercased()) }
         guard !images.isEmpty else { return [] }
         let fm = FileManager.default
         let stamp = DateFormatter()
@@ -993,7 +1044,7 @@ final class Camera: ObservableObject {
         while existing.contains(base) { base = prefix + stamp.string(from: Date()) + "-\(n)"; n += 1 }
         var saved: [URL] = []
         for (i, f) in images.enumerated() {
-            let ext = f.pathExtension.lowercased()
+            let ext = ext(f).lowercased()
             var target = dir.appendingPathComponent(base + "." + ext)
             if fm.fileExists(atPath: target.path) { target = dir.appendingPathComponent("\(base)-\(i + 1).\(ext)") }
             if (try? fm.moveItem(at: f, to: target)) != nil { saved.append(target) }
@@ -1641,7 +1692,7 @@ struct ContentView: View {
     private var bottomBar: some View {
         HStack(spacing: 12) {
             Circle().fill(cam.connected ? Color.green : Color.red).frame(width: 10, height: 10)
-            Button { page.cameraSheet = true } label: {
+            Button { cam.cutOffSeen(); page.cameraSheet = true } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(statusLine).font(.callout)
                     if !cam.message.isEmpty {

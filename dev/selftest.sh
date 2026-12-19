@@ -10,6 +10,8 @@ LIVE="$DEV/fake-a7live.py"
 CAMLIVE="$DEV/fake-camlive.py"
 # Camera profiles from the tests go here, never to the user's own.
 export A7TETHER_PROFILES="$OUT/profiles"
+# The passive USB check (Reconnect.swift) reads this file instead of the I/O Registry: while it exists the camera is off the bus.
+export A7TETHER_FAKE_USB="$DEV/fake-state/usb-gone"
 # The test pictures are drawn by a script, so the repo owns them.
 [ -f "$DEV/frames/1.jpg" ] && [ -f "$DEV/frames/2.jpg" ] || xcrun swift "$DEV/make-frames.swift" "$DEV/frames" || exit 98
 
@@ -48,7 +50,7 @@ runapp() { # mode logname [extra env...]
   env "$@" A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$root" A7TETHER_SELFTEST="$mode" \
     A7TETHER_SNAPSHOT="$OUT/$name.png" "$APP" ${APPARGS[@]+"${APPARGS[@]}"} </dev/null >"$OUT/$name.log" 2>&1 &
   local pid=$!
-  ( sleep 150; kill "$pid" 2>/dev/null ) &
+  ( sleep "${LIMIT:-150}"; kill "$pid" 2>/dev/null ) &
   local dog=$!
   wait "$pid"
   kill "$dog" 2>/dev/null
@@ -91,9 +93,9 @@ echo "== no camera"
 runapp nocamera nocamera FAKE_NO_CAMERA=1
 
 echo "== reconnect: camera unplugged, helper hangs or dies, shot cut off, wake from sleep"
-runapp reconnect reconnect A7TETHER_BACKOFF_AFTER=6
+LIMIT=300 runapp reconnect reconnect A7TETHER_BACKOFF_AFTER=6 A7TETHER_HANG_AFTER=14
 rm -f "$DEV/fake-state/nocamera" "$DEV/fake-state/nocamera-until" "$DEV/fake-state/nocamera-quiet" "$DEV/fake-state/hang" \
-  "$DEV/fake-state/crash" "$DEV/fake-state/die-on-shoot"
+  "$DEV/fake-state/crash" "$DEV/fake-state/die-on-shoot" "$DEV/fake-state/usb-gone" "$DEV/fake-state/slow-transfer"
 
 echo "== kill (SIGTERM) stops live view"
 A7TETHER_TESTPREFS=1 A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$OUT/photos" "$APP" </dev/null >"$OUT/sigterm.log" 2>&1 &
@@ -115,6 +117,8 @@ echo "== picture folder tests (PhotoStore.swift)"
 if xcrun swiftc -swift-version 5 -parse-as-library "$DEV/../PhotoStore.swift" "$DEV/store-test.swift" "$OUT/Shot.swift" -o "$OUT/store-test"; then
   "$OUT/store-test" | tail -1; [ "${PIPESTATUS[0]}" = 0 ] || fails=$((fails + 1))
 else fails=$((fails + 1)); fi
+echo "== gphoto2 runs while a helper held the camera: $(cat "$DEV/fake-state/usb-while-live" 2>/dev/null | wc -l | tr -d ' ') (want 0)"
+[ -e "$DEV/fake-state/usb-while-live" ] && { cat "$DEV/fake-state/usb-while-live"; fails=$((fails + 1)); }
 echo "== leftovers after all runs: $(pgrep -f dev/fake- | wc -l | tr -d ' ') (want 0)"
 pgrep -f dev/fake- >/dev/null && fails=$((fails + 1))
 echo "== saved test photos:"; ls "$OUT/photos"/* "$OUT/generic"/*

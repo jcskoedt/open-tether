@@ -2,10 +2,12 @@
 # Fake gphoto2 for testing Open Tether without a camera. Mimics the commands the app uses.
 # FAKE_NO_CAMERA=1 simulates an unplugged camera. FAKE_MODEL: the model --auto-detect reports (default the A7 II).
 # Reconnect tests: dev/fake-state/nocamera (unplugged now), nocamera-until (epoch seconds: unplugged until then),
-# nocamera-quiet (unplugged, but a hung helper does not notice).
+# nocamera-quiet (unplugged, but a hung helper does not notice). usb-gone is read by the app itself (A7TETHER_FAKE_USB).
 DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE="$DIR/fake-state"
 mkdir -p "$STATE"
+# The app must never run gphoto2 while a helper holds the camera: write it down, selftest.sh fails on it.
+if pgrep -f 'dev/fake-(a7live|camlive)\.py' >/dev/null; then echo "$(date +%T) gphoto2 $*" >>"$STATE/usb-while-live"; fi
 
 until=$(cat "$STATE/nocamera-until" 2>/dev/null)
 if [ -n "${FAKE_NO_CAMERA:-}" ] || [ -e "$STATE/nocamera" ] || [ -e "$STATE/nocamera-quiet" ] ||
