@@ -127,7 +127,8 @@ echo "live view processes: before kill $before, after $after"
 echo "== picture folder tests (PhotoStore.swift)"
 (echo "import Foundation"; sed -n '/^struct Shot:/,/^}/p' "$DEV/../A7Tether.swift") > "$OUT/Shot.swift"
 if xcrun swiftc -swift-version 5 -parse-as-library "$DEV/../PhotoStore.swift" "$DEV/store-test.swift" "$OUT/Shot.swift" -o "$OUT/store-test"; then
-  "$OUT/store-test" | tail -1; [ "${PIPESTATUS[0]}" = 0 ] || fails=$((fails + 1))
+  "$OUT/store-test" >"$OUT/store-test.log" || fails=$((fails + 1))
+  grep '^FAIL' "$OUT/store-test.log"; tail -1 "$OUT/store-test.log"
 else fails=$((fails + 1)); fi
 echo "== gphoto2 runs while a helper held the camera: $(cat "$DEV/fake-state/usb-while-live" 2>/dev/null | wc -l | tr -d ' ') (want 0)"
 [ -e "$DEV/fake-state/usb-while-live" ] && { cat "$DEV/fake-state/usb-while-live"; fails=$((fails + 1)); }
