@@ -1,8 +1,8 @@
 #!/bin/bash
-# Makes "A7 Tether.app" self-contained: copies the gphoto2 CLI, libgphoto2, its camera drivers (camlibs),
+# Makes "Open Tether.app" self-contained: copies the gphoto2 CLI, libgphoto2, its camera drivers (camlibs),
 # port drivers (iolibs), libusb and every Homebrew library they need into the app, points them at each other
 # with @loader_path, and signs everything again (ad hoc, inside-out). Called by build.sh after the helpers are built.
-# Usage: bundle-libs.sh "<path to A7 Tether.app>" [brew prefix]
+# Usage: bundle-libs.sh "<path to Open Tether.app>" [brew prefix]
 set -euo pipefail
 APP="$1"
 BREW="${2:-$(brew --prefix 2>/dev/null || echo /opt/homebrew)}"

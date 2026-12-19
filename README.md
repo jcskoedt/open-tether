@@ -1,4 +1,4 @@
-# A7 Tether
+# Open Tether
 
 Gratis tether-app til Mac via USB: live view, udløser og kameraindstillinger fra Mac'en, og billederne lander
 direkte i en mappe. Lavet til Sony A7 II, men virker også med andre kameraer, som gphoto2 kender
@@ -9,12 +9,12 @@ Sony A7 II, works with most cameras supported by gphoto2. The interface is in Da
 
 ## Download
 
-Hent `A7-Tether.zip` under [Releases](../../releases), pak den ud, og flyt **A7 Tether** til Programmer.
+Hent `Open-Tether.zip` under [Releases](https://github.com/jcskoedt/open-tether/releases), pak den ud, og flyt **Open Tether** til Programmer.
 
 **Kræver** en Mac med Apple-chip (M1 eller nyere) og macOS 27. Der skal ikke installeres andet.
 
 **Første gang:** appen er ikke godkendt af Apple, så macOS stopper den. Åbn den én gang, vælg **Færdig**,
-gå til **Systemindstillinger > Anonymitet og sikkerhed**, og tryk **Åbn alligevel** ud for A7 Tether.
+gå til **Systemindstillinger > Anonymitet og sikkerhed**, og tryk **Åbn alligevel** ud for Open Tether.
 
 Appen har ingen LUTs med. Under **Looks** vælger du din egen mappe med `.cube`-filer.
 
@@ -22,11 +22,14 @@ Appen har ingen LUTs med. Under **Looks** vælger du din egen mappe med `.cube`-
 
 1. På kameraet: **Styr m. smartphone** = Fra, **USB-forbindelse** = Fjernbetjent pc (Sony). Andre mærker: sæt USB til PTP eller fjernstyring.
 2. Luk andre tether-programmer (Tether Studio, Imaging Edge, EOS Utility, Lightroom-tether), tilslut kameraet med et datakabel, og tænd det.
-3. Åbn **A7 Tether**.
+3. Åbn **Open Tether**.
 
-Billeder gemmes i `Billeder/A7 Tether/<mappe>/`. Regn med, at kopien på Mac'en er den eneste:
+Billeder gemmes i `Billeder/Open Tether/<mappe>/`. Regn med, at kopien på Mac'en er den eneste:
 det er ikke bekræftet, at A7 II også gemmer på kortet, når det styres fra Mac'en.
 RAW og JPEG fra samme billede får samme navn, fx `A7_20261201-143012.arw` og `.jpg`.
+
+Appen hed tidligere A7 Tether. Har du brugt den under det navn, følger dine indstillinger med første gang, du åbner Open Tether,
+og den bliver ved med at bruge `Billeder/A7 Tether` og `Library/Application Support/A7 Tether`. Intet bliver flyttet eller slettet.
 
 ## Kamerasiden
 
@@ -35,7 +38,7 @@ RAW og JPEG fra samme billede får samme navn, fx `A7_20261201-143012.arw` og `.
 | Live view | Starter selv og prøver igen, hvis kameraet ikke svarer. |
 | Udløser | **Mellemrum**, knappen **Tag billede** eller udløseren på kameraet. Timer 3 eller 10 sek. |
 | Kamera | ISO, lukkertid, blænde, eksponeringskompensation, hvidbalance, enkelt/serie. Menuerne viser kun det, kameraet og objektivet kan, og låses, når programhjulet styrer værdien. Objektivets grænser læses fra det nyeste billede. |
-| Kameraets navn | Nederst til venstre. Klik for at se, hvad kameraet kan: live view, udløser, ISO, tid, blænde, hvidbalance og serie, og **Test kameraet igen**. Et nyt kamera testes selv første gang, og appen husker det i `~/Library/Application Support/A7 Tether/Kameraer/`. |
+| Kameraets navn | Nederst til venstre. Klik for at se, hvad kameraet kan: live view, udløser, ISO, tid, blænde, hvidbalance og serie, og **Test kameraet igen**. Et nyt kamera testes selv første gang, og appen husker det i `~/Library/Application Support/Open Tether/Kameraer/`. |
 | Stort billede | Skift mellem **Live view** og **Seneste billede** nederst, eller med **L**. Seneste billede følger med, hver gang du tager et nyt. |
 | Lille live view | Når et billede vises stort, kører live view småt nederst i højre side. Slå det til og fra dér, eller klik på det for at gå til stort live view. |
 | Looks | Knappen **Looks** viser det billede, du kigger på, med LUT'erne fra din egen LUT-mappe (.cube, undermapper bliver til grupper). Vælg mappen første gang; nye og slettede filer kommer med af sig selv. LUTs til log-video (S-Log, LogC ...) er skjult, til du slår **Vis log-LUTs** til. Hver LUT husker sin styrke. Klik for at vælge, justér styrken, og tryk **K** for at se originalen. Originalen ændres aldrig. **Gem med look** (Cmd-S) gemmer en JPEG-kopi i fuld størrelse i undermappen `Med look`. Kopierne ses under **Med look** i siden og i Alle billeder. |
@@ -59,11 +62,12 @@ og kopien fylder normalt ikke ekstra. Fjerner du stjernen, ryger kopien i papirk
 - `A7Tether.swift` kamera og kameraside, `PhotoStore.swift` mapper, `LibraryView.swift` alle billeder,
   `Looks.swift` LUTs, `ZoomView.swift` zoom, `CameraLimits.swift` hvad kamera og objektiv kan,
   `a7live.c` live view, udløser, overførsel og indstillinger direkte over USB. gphoto2 bruges kun ved start og til eksponeringskompensation.
+  `Rename.swift` overgangen fra det gamle navn A7 Tether: indstillinger kopieres én gang, gamle mapper bruges fortsat.
 - Alle andre kameraer bruger `camlive.c` (libgphoto2), se `dev/camlive-protocol.md`. `CameraProfile.swift` kameraprofiler og Kamera-arket.
   `A7TETHER_FORCE_GENERIC=1` bruger camlive også til A7 II. `dev/fake-camlive.py` er et falsk Canon-kamera til testen.
 
 ## Licens
 
-A7 Tether's egen kode er under MIT-licensen (`LICENSE`). Appen indeholder gphoto2, libgphoto2, libusb og andre
+Open Tether's egen kode er under MIT-licensen (`LICENSE`). Appen indeholder gphoto2, libgphoto2, libusb og andre
 open source-biblioteker under deres egne licenser (GPL og LGPL m.fl.). Se `THIRD_PARTY.md` for versioner og links
 til kildekoden. Kun testet med Sony A7 II. Andre kameraer er testet med et simuleret kamera.

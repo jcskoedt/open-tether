@@ -1,13 +1,13 @@
 #!/bin/bash
-# Builds "A7 Tether.app" next to this script. Needs Xcode Command Line Tools and, on the build Mac only,
+# Builds "Open Tether.app" next to this script. Needs Xcode Command Line Tools and, on the build Mac only,
 # gphoto2 (brew install gphoto2). The finished app carries gphoto2, libgphoto2 and libusb inside (bundle-libs.sh),
 # so the Macs it runs on need no Homebrew.
 set -euo pipefail
 cd "$(dirname "$0")"
-APP="A7 Tether.app"
+APP="Open Tether.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-xcrun swiftc -O -swift-version 5 -parse-as-library *.swift -o "$APP/Contents/MacOS/A7Tether"
+xcrun swiftc -O -swift-version 5 -parse-as-library *.swift -o "$APP/Contents/MacOS/OpenTether"
 BREW="$(brew --prefix 2>/dev/null || echo /opt/homebrew)"
 clang -O2 -Wall -Wextra a7live.c -I"$BREW/include" -L"$BREW/lib" -lusb-1.0 -Wl,-headerpad_max_install_names -o "$APP/Contents/MacOS/a7live"
 codesign --force -s - "$APP/Contents/MacOS/a7live" >/dev/null 2>&1
@@ -29,9 +29,10 @@ cat >"$APP/Contents/Info.plist" <<'EOF'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleExecutable</key><string>A7Tether</string>
-  <key>CFBundleIdentifier</key><string>local.a7tether</string>
-  <key>CFBundleName</key><string>A7 Tether</string>
+  <key>CFBundleExecutable</key><string>OpenTether</string>
+  <key>CFBundleIdentifier</key><string>io.github.jcskoedt.opentether</string>
+  <key>CFBundleName</key><string>Open Tether</string>
+  <key>CFBundleDisplayName</key><string>Open Tether</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.9</string>
   <key>LSMinimumSystemVersion</key><string>27.0</string>

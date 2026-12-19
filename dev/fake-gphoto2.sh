@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fake gphoto2 for testing A7 Tether without a camera. Mimics the commands the app uses.
+# Fake gphoto2 for testing Open Tether without a camera. Mimics the commands the app uses.
 # FAKE_NO_CAMERA=1 simulates an unplugged camera. FAKE_MODEL: the model --auto-detect reports (default the A7 II).
 DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE="$DIR/fake-state"

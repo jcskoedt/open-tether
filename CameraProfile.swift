@@ -1,5 +1,5 @@
 // What the app has learned about each camera model: which helper it uses, what works, and the settings it offers.
-// One JSON file per model in ~/Library/Application Support/A7 Tether/Kameraer/ (A7TETHER_PROFILES for tests).
+// One JSON file per model in ~/Library/Application Support/Open Tether/Kameraer/, or A7 Tether/Kameraer/ if that is already there (A7TETHER_PROFILES for tests).
 // The "Kamera" sheet shows it in plain Danish.
 import SwiftUI
 import AppKit
@@ -124,10 +124,10 @@ enum Profiles {
         if let dir = env["A7TETHER_PROFILES"] { return URL(fileURLWithPath: dir, isDirectory: true) }
         // Self-tests never touch the user's own profiles.
         if env["A7TETHER_SELFTEST"] != nil {
-            return FileManager.default.temporaryDirectory.appendingPathComponent("A7 Tether test-kameraer", isDirectory: true)
+            return FileManager.default.temporaryDirectory.appendingPathComponent("Open Tether test-kameraer", isDirectory: true)
         }
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/A7 Tether/Kameraer", isDirectory: true)
+        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
+        return appFolder(in: support).appendingPathComponent("Kameraer", isDirectory: true)
     }()
 
     static func file(_ model: String) -> URL {

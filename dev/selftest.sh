@@ -3,7 +3,7 @@
 # Output: dev/test-out/ (logs and window snapshots). Exit code = number of failed checks.
 set -u
 DEV="$(cd "$(dirname "$0")" && pwd)"
-APP="$DEV/../A7 Tether.app/Contents/MacOS/A7Tether"
+APP="$DEV/../Open Tether.app/Contents/MacOS/OpenTether"
 OUT="$DEV/test-out"
 FAKE="$DEV/fake-gphoto2.sh"
 LIVE="$DEV/fake-a7live.py"
@@ -84,7 +84,7 @@ echo "== no camera"
 runapp nocamera nocamera FAKE_NO_CAMERA=1
 
 echo "== kill (SIGTERM) stops live view"
-A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$OUT/photos" "$APP" </dev/null >"$OUT/sigterm.log" 2>&1 &
+A7TETHER_TESTPREFS=1 A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$OUT/photos" "$APP" </dev/null >"$OUT/sigterm.log" 2>&1 &
 pid=$!
 sleep 6
 before=$(pgrep -f dev/fake-a7live | wc -l | tr -d ' ')

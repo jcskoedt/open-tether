@@ -1,11 +1,11 @@
-# Third-party software in A7 Tether
+# Third-party software in Open Tether
 
 The app carries its own copy of gphoto2, libgphoto2 and libusb, so the Mac it runs on needs no Homebrew.
 `build.sh` calls `bundle-libs.sh`, which copies them from the build Mac's Homebrew into the app, together with every
-library they load. The licence texts are in `A7 Tether.app/Contents/Resources/Licenses`, and `BUNDLED.txt` in that
+library they load. The licence texts are in `Open Tether.app/Contents/Resources/Licenses`, and `BUNDLED.txt` in that
 folder lists the exact versions of a given build. The versions below are those of the build made 2026-12-18.
 
-A7 Tether's own code only runs the gphoto2 program as a separate process (`Contents/MacOS/gphoto2`) and links its
+Open Tether's own code only runs the gphoto2 program as a separate process (`Contents/MacOS/gphoto2`) and links its
 helper `camlive` dynamically against libgphoto2, and `a7live` dynamically against libusb. All libraries stay separate,
 replaceable files in `Contents/Frameworks` (LGPL section 6).
 
@@ -33,6 +33,6 @@ Four libgphoto2 drivers are left out on purpose: ax203, st2205 and tp6801 (USB p
   the source archives of the GPL/LGPL components (gphoto2, libgphoto2, libusb, libexif, libtool, gettext, readline)
   in the same GitHub release as the app, or add a written offer.
 - gphoto2 is GPL-2.0-or-later and readline is GPL-3.0-or-later, so the bundled gphoto2 program as a whole is
-  passed on under GPL-3.0. That is allowed; it only concerns the gphoto2 program, not A7 Tether's own code.
+  passed on under GPL-3.0. That is allowed; it only concerns the gphoto2 program, not Open Tether's own code.
 - When `build.sh` runs on a Mac with other Homebrew versions, check `Contents/Resources/Licenses/BUNDLED.txt` and
   update this table.

@@ -1,4 +1,4 @@
-// A7 Tether: live view, shutter, camera settings and picture folders for a Sony A7 II, and other cameras, over USB.
+// Open Tether: live view, shutter, camera settings and picture folders for a Sony A7 II, and other cameras, over USB.
 // a7live (a7live.c) keeps the live view, shutter and transfers; gphoto2 (bundled in the app by build.sh) reads and changes settings.
 // Every other camera uses camlive (camlive.c, libgphoto2) for all of it: see dev/camlive-protocol.md.
 // Test without a camera: A7TETHER_GPHOTO2 and A7TETHER_LIVE=<fake scripts> A7TETHER_ROOT=<photo folder>.
@@ -36,13 +36,19 @@ let forceGeneric = env["A7TETHER_FORCE_GENERIC"] == "1"
 /// Where all pictures live: one folder per shoot inside this one.
 let photoRootFolder: URL = {
     if let root = env["A7TETHER_ROOT"] { return URL(fileURLWithPath: root, isDirectory: true) }
-    return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/A7 Tether", isDirectory: true)
+    // ~/Pictures/Open Tether, or ~/Pictures/A7 Tether for someone who used the app under its old name (Rename.swift).
+    return appFolder(in: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures", isDirectory: true))
 }()
 
 /// Choices the app remembers. Self-tests use their own, so they never change the user's.
+/// The first launch under the new name copies the choices from A7 Tether (Rename.swift).
 let prefs: UserDefaults = {
-    guard env["A7TETHER_SELFTEST"] != nil, let d = UserDefaults(suiteName: "local.a7tether.test") else { return .standard }
-    d.removePersistentDomain(forName: "local.a7tether.test")
+    let testSuite = "io.github.jcskoedt.opentether.test"
+    guard env["A7TETHER_SELFTEST"] != nil || env["A7TETHER_TESTPREFS"] != nil, let d = UserDefaults(suiteName: testSuite) else {
+        if Bundle.main.bundleIdentifier != oldPrefsDomain { copyOldPrefs(into: .standard) }
+        return .standard
+    }
+    d.removePersistentDomain(forName: testSuite)
     return d
 }()
 
@@ -1205,7 +1211,7 @@ private struct ThumbTile: View {
 
 /// Asks for a folder name until it is accepted or cancelled.
 func askFolderName(_ title: String, button: String, start: String, then use: (String) throws -> Void) {
-    var text = start, problem = "Navnet bruges til mappen i Billeder/A7 Tether."
+    var text = start, problem = "Navnet bruges til mappen i Billeder/\(photoRootFolder.lastPathComponent)."
     while true {
         let alert = NSAlert()
         alert.messageText = title
@@ -1709,6 +1715,19 @@ enum SelfTest {
                 check(wait(15) { cam.status.contains("Intet kamera") }, "no camera: status says so (\(onMain { cam.status }))")
                 check(onMain { cam.frame == nil && cam.settings.isEmpty }, "no camera: no frame, settings empty")
                 check(wait(5) { !PhotoStore.shared.folders.isEmpty }, "no camera: folders still listed")
+                // From A7 Tether to Open Tether: old choices copied once, old folders kept (temporary folders and domains only).
+                RenameSelfTest.run(check)
+                check(wait(5) { NSApp.windows.contains { $0.isVisible && $0.title == appName } }, "window title is \(appName) (\(onMain { NSApp.windows.map(\.title) }))")
+                check(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String == appName && Bundle.main.bundleIdentifier == "io.github.jcskoedt.opentether", "app name and id in Info.plist")
+                // The whole window with its title bar, to see the name: <snapshot>-titel.png.
+                if let path = env["A7TETHER_SNAPSHOT"]?.replacingOccurrences(of: ".png", with: "-titel.png") {
+                    onMain {
+                        guard let frame = NSApp.windows.first(where: { $0.isVisible })?.contentView?.superview,
+                              let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { return }
+                        frame.cacheDisplay(in: frame.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                    }
+                }
             } else if mode == "generic" {
                 let model = env["FAKE_MODEL"] ?? "Canon EOS 5D Mark IV"
                 check(wait(20) { cam.message.hasPrefix("Nyt kamera: \(model)") }, "new camera announced (\(onMain { cam.message }))")
@@ -1987,11 +2006,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct A7TetherApp: App {
+struct OpenTetherApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     var body: some Scene {
-        WindowGroup("A7 Tether") {
+        WindowGroup(appName) {
             RootView().onAppear { Camera.shared.start() }
         }
     }
