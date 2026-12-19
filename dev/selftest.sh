@@ -51,7 +51,9 @@ echo "== camlive picture queue (no camera is opened)"
 if [ ! -f "$DEPS/include/gphoto2/gphoto2.h" ]; then
   echo "SKIPPED: camlive-test needs libgphoto2 in deps/ (build-deps.sh), which is not here"
 elif clang -O2 -Wall -Wextra -Wno-unused-function "$DEV/camlive-test.c" -I"$DEPS/include" -L"$DEPS/lib" -lgphoto2 -lgphoto2_port \
-    -o "$OUT/camlive-test"; then "$OUT/camlive-test" "$OUT" || fails=$((fails + 1)); else fails=$((fails + 1)); fi
+    -o "$OUT/camlive-test"; then
+  "$OUT/camlive-test" "$OUT" | tee "$OUT/camlive-test.log"; [ "${PIPESTATUS[0]}" = 0 ] || fails=$((fails + 1))
+else fails=$((fails + 1)); fi
 runapp() { # mode logname [extra env...]
   local mode=$1 name=$2; shift 2
   local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ] || [ "$mode" = client ] || [ "$mode" = ghost ]; } && root="$OUT/zoom"
