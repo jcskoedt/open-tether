@@ -6,3 +6,4 @@ looks.bin
 dev/test-out/
 dev/test-run.txt
 dev/fake-state/
+deps/
