@@ -50,7 +50,10 @@ jobs:
           path: download
       - name: Unpack
         run: |
-          sw_vers; uname -m; xcrun --show-sdk-version
+          # The newest Xcode on the runner: its SDK knows the most about which functions are new.
+          xcode="$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          [ -z "$xcode" ] || sudo xcode-select -s "$xcode"
+          sw_vers; uname -m; xcrun --show-sdk-version; swift --version
           mkdir -p app logs
           ditto -x -k download/Open-Tether.zip app
           found="$(find "$PWD/app" -maxdepth 3 -name 'Open Tether.app' -type d | head -1)"
