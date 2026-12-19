@@ -89,7 +89,7 @@ pid=$!
 sleep 6
 before=$(pgrep -f dev/fake-a7live | wc -l | tr -d ' ')
 # Quit while a picture is on its way: it must still be saved.
-count() { find "$OUT/photos" -maxdepth 2 -iname "A7_*.arw" | wc -l | tr -d ' '; }
+count() { find "$OUT/photos" -maxdepth 2 -iname "OT_*.arw" | wc -l | tr -d ' '; }
 n=$(count); mkdir -p "$DEV/fake-state"; touch "$DEV/fake-state/press"; sleep 1
 kill "$pid"; sleep 4
 echo "picture on its way when quitting: $n -> $(count) RAW files"
@@ -98,6 +98,11 @@ after=$(pgrep -f dev/fake-a7live | wc -l | tr -d ' ')
 echo "live view processes: before kill $before, after $after"
 [ "$before" -ge 1 ] && [ "$after" -eq 0 ] || fails=$((fails + 1))
 
+echo "== picture folder tests (PhotoStore.swift)"
+(echo "import Foundation"; sed -n '/^struct Shot:/,/^}/p' "$DEV/../A7Tether.swift") > "$OUT/Shot.swift"
+if xcrun swiftc -swift-version 5 -parse-as-library "$DEV/../PhotoStore.swift" "$DEV/store-test.swift" "$OUT/Shot.swift" -o "$OUT/store-test"; then
+  "$OUT/store-test" | tail -1; [ "${PIPESTATUS[0]}" = 0 ] || fails=$((fails + 1))
+else fails=$((fails + 1)); fi
 echo "== leftovers after all runs: $(pgrep -f dev/fake- | wc -l | tr -d ' ') (want 0)"
 pgrep -f dev/fake- >/dev/null && fails=$((fails + 1))
 echo "== saved test photos:"; ls "$OUT/photos"/* "$OUT/generic"/*

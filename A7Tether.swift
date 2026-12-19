@@ -458,7 +458,7 @@ final class Camera: ObservableObject {
         }
         guard !half.isEmpty else { return }
         PhotoStore.shared.withActiveFolder { dir in
-            for f in half { _ = Self.moveIn([f], to: dir, prefix: "A7_ufuldstændig_") }
+            for f in half { _ = Self.moveIn([f], to: dir, prefix: "OT_ufuldstændig_") }
         }
         DispatchQueue.main.async { PhotoStore.shared.reload() }
     }
@@ -503,7 +503,7 @@ final class Camera: ObservableObject {
         let shot = PhotoStore.shared.withActiveFolder { dir -> Shot? in
             var newest: Shot?
             for (_, files) in waiting.sorted(by: { $0.key < $1.key }) {
-                let saved = Self.moveIn(files, to: dir, prefix: "A7_")
+                let saved = Self.moveIn(files, to: dir, prefix: "OT_")
                 if let f = saved.first { newest = Shot(id: f.deletingPathExtension().lastPathComponent, files: saved) }
             }
             return newest

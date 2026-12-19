@@ -26,7 +26,7 @@ Appen har ingen LUTs med. Under **Looks** vælger du din egen mappe med `.cube`-
 
 Billeder gemmes i `Billeder/Open Tether/<mappe>/`. Regn med, at kopien på Mac'en er den eneste:
 det er ikke bekræftet, at A7 II også gemmer på kortet, når det styres fra Mac'en.
-RAW og JPEG fra samme billede får samme navn, fx `A7_20261201-143012.arw` og `.jpg`.
+RAW og JPEG fra samme billede får samme navn, fx `OT_20261201-143012.arw` og `.jpg`. Billeder taget før navneskiftet hedder `A7_...` og vises som før.
 
 Appen hed tidligere A7 Tether. Har du brugt den under det navn, følger dine indstillinger med første gang, du åbner Open Tether,
 og den bliver ved med at bruge `Billeder/A7 Tether` og `Library/Application Support/A7 Tether`. Intet bliver flyttet eller slettet.

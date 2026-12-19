@@ -5,7 +5,9 @@ import Combine
 
 // Stand-ins for the things PhotoStore uses from A7Tether.swift, which can not be built without the app.
 enum Camera {
-    static let imageExts: Set<String> = ["jpg", "jpeg", "arw", "dng", "heic", "tif", "tiff", "png"]
+    static let rawExts: Set<String> = ["arw", "dng", "cr2", "cr3", "crw", "nef", "nrw", "raf", "orf", "rw2", "pef", "srw",
+                                       "3fr", "iiq", "x3f", "erf", "mrw"]
+    static let imageExts: Set<String> = rawExts.union(["jpg", "jpeg", "heic", "tif", "tiff", "png"])
     static func today() -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
@@ -113,6 +115,12 @@ extension PhotoStore {
     }
 
     static func reading() {
+        do {   // pictures from before the rename (A7_) and after it (OT_) list together, newest first
+            let mixed = newRoot()
+            put(mixed, "Blandet", "A7_20261218-120000.arw", "A7_20261218-120000.jpg", "OT_20261219-090000.jpg")
+            let st = PhotoStore(root: mixed, defaults: defaults); st.load()
+            check(st.shots(in: "Blandet").map(\.id) == ["OT_20261219-090000", "A7_20261218-120000"], "A7_ and OT_ pictures together, newest first: \(st.shots(in: "Blandet").map(\.id))")
+        }
         let root = newRoot()
         put(root, "Gammel", "A7_20261215-100000.jpg")
         pause(0.02)
