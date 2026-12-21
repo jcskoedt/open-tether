@@ -39,10 +39,10 @@ newer "$plist" && bad "Info.plist asks for macOS $plist" || ok "Info.plist asks 
 
 # 2. Load commands: only the app's own files and parts of macOS that macOS 13 has. Weak ones may be missing there.
 KNOWN=" libSystem.B libobjc.A libiconv.2 libxml2.2 libcurl.4 libz.1 libc++.1
- AppKit Combine CoreFoundation CoreGraphics CoreImage CoreServices CoreText Foundation IOKit ImageIO QuartzCore Security SwiftUI UniformTypeIdentifiers
+ Accelerate AppKit Combine CoreFoundation CoreGraphics CoreImage CoreServices CoreText Foundation IOKit ImageIO QuartzCore Security SwiftUI UniformTypeIdentifiers
  libswiftCore libswiftCoreFoundation libswiftDarwin libswiftDispatch libswiftObjectiveC libswift_Concurrency libswiftos
  libswiftAppKit libswiftCoreGraphics libswiftFoundation libswiftCombine libswift_StringProcessing libswiftIOKit libswiftQuartzCore
- libswiftCoreImage libswiftMetal libswiftUniformTypeIdentifiers libswiftXPC libswiftsimd libswiftOSLog libswiftCoreAudio "
+ libswiftCoreImage libswiftMetal libswiftUniformTypeIdentifiers libswiftXPC libswiftsimd libswiftOSLog libswiftCoreAudio libswiftAccelerate "
 : >"$T/paths"; : >"$T/libs"
 for f in "${machos[@]}"; do
   n="${f#"$APP"/Contents/}"
