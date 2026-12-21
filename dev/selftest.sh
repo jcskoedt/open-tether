@@ -56,7 +56,7 @@ elif clang -O2 -Wall -Wextra -Wno-unused-function "$DEV/camlive-test.c" -I"$DEPS
 else fails=$((fails + 1)); fi
 runapp() { # mode logname [extra env...]
   local mode=$1 name=$2; shift 2
-  local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ] || [ "$mode" = client ] || [ "$mode" = ghost ]; } && root="$OUT/zoom"
+  local root="$OUT/photos"; { [ "$mode" = zoom ] || [ "$mode" = looks ] || [ "$mode" = client ] || [ "$mode" = ghost ] || [ "$mode" = peaking ]; } && root="$OUT/zoom"
   [ "$mode" = generic ] && root="$OUT/generic"
   [ "$mode" = reconnect ] && root="$OUT/reconnect"
   env "$@" A7TETHER_GPHOTO2="$FAKE" A7TETHER_LIVE="$LIVE" A7TETHER_CAMLIVE="$CAMLIVE" A7TETHER_ROOT="$root" A7TETHER_SELFTEST="$mode" \
@@ -97,6 +97,15 @@ if [ -d "$HOME/Movies/LUTS/SONY_A7II_CUSTOM" ]; then
 fi
 echo "== client window (Klientvisning)"
 runapp client client A7TETHER_LUTDIR="$LUTDIR"
+echo "== focus peaking: the measure on drawn frames (PeakingCore.swift)"
+if xcrun swiftc -O -parse-as-library -target arm64-apple-macos13.0 "$DEV/../PeakingCore.swift" "$DEV/peaking-test.swift" -o "$OUT/peaking-test" \
+    && "$OUT/peaking-test" >"$OUT/peaking-test.log"; then :; else fails=$((fails + 1)); fi
+grep -v '^PASS' "$OUT/peaking-test.log"
+echo "== focus peaking in the app (grid and 4:5 guide above it, drawn 6000x4000 picture at 100 %)"
+"$OUT/peaking-test" --write "$OUT/zoom/$(date +%Y-%m-%d)/peak-test.jpg" >/dev/null || fails=$((fails + 1))
+APPARGS=(-grid '<true/>' -crop '4:5')
+runapp peaking peaking A7TETHER_LUTDIR="$LUTDIR"
+APPARGS=()
 echo "== page with all pictures"
 runapp snapshot library A7TETHER_PAGE=library
 echo "== another brand: fake Canon on camlive"

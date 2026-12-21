@@ -69,6 +69,8 @@ struct ZoomStage: View {
                 }
                 .allowsHitTesting(false)
             }
+            // Above the grid and crop frames, so they never cover the text; the overlay itself is under them.
+            PeakHint().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             HStack(spacing: 2) {
                 LookBadge()
                 Button { zoom.step(1 / 1.5) } label: { Image(systemName: "minus.magnifyingglass") }
@@ -85,6 +87,7 @@ struct ZoomStage: View {
             .environment(\.colorScheme, .dark)
             .padding(10)
         }
+        .background(PeakKey())
     }
 }
 
@@ -114,6 +117,8 @@ final class ZoomScrollView: NSScrollView {
     private var lookChanges: AnyCancellable?
     private var ghost: GhostLayer?
     private var ghostRotation = 0
+    /// Focus peaking (FocusPeaking.swift), always there, hidden while off.
+    private(set) var peak: PeakLayer!
 
     init() {
         super.init(frame: .zero)
@@ -137,6 +142,8 @@ final class ZoomScrollView: NSScrollView {
             guard let self, let cg = self.original else { return }
             self.canvas.picture = self.withLook(cg)
         }
+        canvas.onPicture = { [weak self] in self?.peakUpdate() }
+        if let host = canvas.layer { peak = PeakLayer(in: host) }
         Zoom.shared.attach(self)
     }
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -146,6 +153,7 @@ final class ZoomScrollView: NSScrollView {
         observers = []
         lookChanges = nil
         setGhost(nil)
+        peak?.remove()
         original = nil
         canvas.picture = nil
     }
@@ -209,7 +217,27 @@ final class ZoomScrollView: NSScrollView {
             canvas.setFrameSize(size)
             restoring = false
             ghost?.update(pixels: pixels, rotation: ghostRotation, frame: canvas.bounds)
+            peak?.place(canvas.bounds)
         }
+    }
+
+    /// Peaking is measured on the picture as shown, at the size it has on screen (live view: its own size).
+    private func peakUpdate() {
+        guard let peak else { return }
+        peak.place(canvas.bounds)
+        guard let pic = canvas.picture else { peak.show(nil, live: live, width: 0); return }
+        if live { peak.show(pic, live: true, width: pic.width); return }
+        guard canvas.frame.width > 0 else { return }  // the first layout comes back here
+        let onScreen = canvas.frame.width * magnification * (window?.backingScaleFactor ?? 2)
+        peak.show(pic, live: false, width: Int(min(CGFloat(pic.width), onScreen).rounded()))
+    }
+
+    /// The part of the picture in view, as shares of it from the top left. For the self-test.
+    func visiblePart() -> CGRect {
+        let b = contentView.bounds, f = canvas.frame
+        guard f.width > 0, f.height > 0 else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        let r = b.intersection(CGRect(origin: .zero, size: f.size))
+        return CGRect(x: r.minX / f.width, y: 1 - r.maxY / f.height, width: r.width / f.width, height: r.height / f.height)
     }
 
     /// Back to the remembered zoom and spot, also after a new picture or a new window size.
@@ -254,6 +282,7 @@ final class ZoomScrollView: NSScrollView {
             Zoom.shared.set(scale, percent)
         }
         if scale > 1.01 { loadAllPixels() }
+        peakUpdate()
     }
 
     private func loadAllPixels() {
@@ -304,12 +333,14 @@ final class ZoomScrollView: NSScrollView {
 
 /// Draws the picture as a layer, so zooming and panning a 24 megapixel file stays smooth.
 private final class ZoomCanvas: NSView {
+    var onPicture: (() -> Void)?
     var picture: CGImage? {
         didSet {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             layer?.contents = picture
             CATransaction.commit()
+            onPicture?()
         }
     }
 

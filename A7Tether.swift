@@ -1620,10 +1620,12 @@ struct ContentView: View {
                 .pickerStyle(.inline)
                 Divider()
                 GhostMenu()
+                Divider()
+                PeakMenu()
             } label: { Text("Visning") }
             .fixedSize()
             .background(GhostKey())
-            .help("Drej live view, vis hvor billedet beskæres, og spøgelsesbillede")
+            .help("Drej live view, vis hvor billedet beskæres, spøgelsesbillede og fokus-peaking")
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
     }
@@ -1783,7 +1785,7 @@ enum SelfTest {
             }
 
             if env["A7TETHER_LATEST"] != nil { onMain { prefs.set(true, forKey: "showLatest") } }
-            if ["snapshot", "zoom", "looks", "client", "ghost"].contains(mode) {
+            if ["snapshot", "zoom", "looks", "client", "ghost", "peaking"].contains(mode) {
                 check(wait(20) { cam.frame != nil }, "live view shows a frame")
             } else if mode == "real" {
                 check(wait(40) { cam.frame != nil }, "live view shows a frame (\(onMain { cam.status }))")
@@ -2081,6 +2083,7 @@ enum SelfTest {
                 }
             }
             if mode == "ghost" { GhostSelfTest.run(cam, check: check, wait: wait, picture: windowPicture) }
+            if mode == "peaking" { PeakingSelfTest.run(cam, check: check, wait: wait, picture: windowPicture) }  // PeakingSelfTest.swift
             if let path = env["A7TETHER_SNAPSHOT"] {
                 usleep(1_500_000)
                 let ok: Bool = onMain {
