@@ -110,9 +110,9 @@ final class PeakLayer {
         guard Peaking.shared.on, let src = source, !busy else { return }
         busy = true
         let w = width, level = Peaking.shared.level, color = Peaking.shared.color, key = settings, isLive = live
-        Self.queue.async {
+        Self.queue.async { [weak self] in
             let r = PeakingCore.measure(src, width: w, level: level, color: color)
-            DispatchQueue.main.async { [weak self] in
+            DispatchQueue.main.async {
                 guard let self else { return }
                 self.busy = false
                 self.made += 1
