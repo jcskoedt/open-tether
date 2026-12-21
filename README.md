@@ -45,6 +45,7 @@ og den bliver ved med at bruge `Billeder/A7 Tether` og `Library/Application Supp
 | Zoom | I stor visning og i live view (dér 3×): dobbeltklik eller **Z** skifter mellem hele billedet og 100 %. Knib, **+** og **-**, eller Cmd + musehjul zoomer trinvist. Træk for at flytte. Zoomet bliver, når du bladrer. |
 | Visning | Drej live view til lodret, gitter, og beskæring 1:1, 4:5, 9:16, 16:9. |
 | Spøgelsesbillede | **Visning > Spøgelsesbillede** eller **G** lægger et svagt billede over live view, så næste produkt kan stå præcis som det forrige. Kilde: **Seneste billede** eller **Fast reference** (**Brug som reference** i stort billede og i Alle billeder; huskes, og findes filen ikke mere, bruges seneste billede). Styrke 10-80 % og **Forskel**, hvor det, der står ens, bliver sort. Følger drejning og zoom, ligger under gitter og beskæring og gemmes aldrig i filer. |
+| Fokus-peaking | **Visning > Fokus-peaking** eller **P** farver de kanter, der står skarpt, i live view og i store billeder. Farve: Rød, Gul, Blå eller Hvid. Følsomhed: Lav, Mellem eller Høj. Huskes. Live view er kun 1024 pixel bredt, så tjek altid billedet ved 100 %, hvor hver pixel i filen bliver målt. Følger zoom og drejning, virker med spøgelsesbillede og looks, og gemmes aldrig i filer eller i klientvisningen. |
 | Seneste | Nyeste billeder i højre side. Et RAW-billede vises, før hele filen er hentet. Klik for stort billede, ← → bladrer, Esc går tilbage. |
 | Mappe | Øverst i højre side: omdøb, lav en ny, eller vælg en anden. En ny dag starter i en ny mappe med dagens dato. |
 
