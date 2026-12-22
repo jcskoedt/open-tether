@@ -1496,7 +1496,8 @@ struct RootView: View {
     @ObservedObject var page = Page.shared
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            UpdateBanner()  // UpdateCheck.swift
             if page.library { LibraryView(close: { page.library = false }) } else { ContentView() }
         }
         .frame(minWidth: 1220, minHeight: 660)
@@ -1785,7 +1786,7 @@ enum SelfTest {
             }
 
             if env["A7TETHER_LATEST"] != nil { onMain { prefs.set(true, forKey: "showLatest") } }
-            if ["snapshot", "zoom", "looks", "client", "ghost", "peaking"].contains(mode) {
+            if ["snapshot", "zoom", "looks", "client", "ghost", "peaking", "update"].contains(mode) {
                 check(wait(20) { cam.frame != nil }, "live view shows a frame")
             } else if mode == "real" {
                 check(wait(40) { cam.frame != nil }, "live view shows a frame (\(onMain { cam.status }))")
@@ -2084,6 +2085,10 @@ enum SelfTest {
             }
             if mode == "ghost" { GhostSelfTest.run(cam, check: check, wait: wait, picture: windowPicture) }
             if mode == "peaking" { PeakingSelfTest.run(cam, check: check, wait: wait, picture: windowPicture) }  // PeakingSelfTest.swift
+            if mode == "update" { UpdateSelfTest.run(cam, check: check, wait: wait, picture: windowPicture) }  // UpdateSelfTest.swift
+            if env["A7TETHER_UPDATE_URL"] == nil {
+                check(onMain { UpdateCheck.shared.requests == 0 && !UpdateCheck.shared.timerRunning }, "no update check in a self-test that does not ask for one")
+            }
             if let path = env["A7TETHER_SNAPSHOT"] {
                 usleep(1_500_000)
                 let ok: Bool = onMain {
@@ -2118,6 +2123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.setEventHandler { Camera.shared.shutdown { exit(0) } }
         s.resume()
         sigterm = s
+        UpdateCheck.shared.start()  // once a day, never in a self-test unless it asks (UpdateCheck.swift)
         // Closing the last main window quits, as before Klientvisning: close the client window with it.
         mainClose = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
             func main(_ w: NSWindow) -> Bool { !(w is ClientNSWindow) && !(w is NSPanel) && w.sheetParent == nil && w.isVisible }
@@ -2142,6 +2148,9 @@ struct OpenTetherApp: App {
         WindowGroup(appName) {
             RootView().onAppear { Camera.shared.start() }
         }
-        .commands { ClientCommands() }
+        .commands {
+            ClientCommands()
+            UpdateCommands()  // UpdateCheck.swift
+        }
     }
 }

@@ -106,6 +106,17 @@ echo "== focus peaking in the app (grid and 4:5 guide above it, drawn 6000x4000 
 APPARGS=(-grid '<true/>' -crop '4:5')
 runapp peaking peaking A7TETHER_LUTDIR="$LUTDIR"
 APPARGS=()
+echo "== update check: a local list of releases, GitHub is never asked (UpdateSelfTest.swift)"
+mkdir -p "$OUT/update"
+/usr/bin/python3 - "$OUT/update/releases.json" "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$BUNDLE/Contents/Info.plist")" <<'PY'
+import json, sys
+v = [int(x) for x in sys.argv[2].split(".")]
+v += [0] * (3 - len(v)); v[-1] += 1
+nxt, page = "v" + ".".join(map(str, v)), "https://github.com/jcskoedt/open-tether/releases/tag/"
+rel = lambda tag, draft=False: {"tag_name": tag, "draft": draft, "prerelease": True, "html_url": page + tag}
+json.dump([rel("v99.0.0", True), rel("nightly"), {"draft": False}, rel(nxt), rel("v" + sys.argv[2])], open(sys.argv[1], "w"))
+PY
+runapp update update A7TETHER_UPDATE_URL="$OUT/update/releases.json"
 echo "== page with all pictures"
 runapp snapshot library A7TETHER_PAGE=library
 echo "== another brand: fake Canon on camlive"
