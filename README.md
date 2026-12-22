@@ -27,7 +27,8 @@ første gang appen åbnes. Advarslen siger ikke, at der er noget galt med appen,
 Koden er åben. Alle kan læse, hvad appen gør, eller bygge den selv (se [For udvikling](#for-udvikling)).
 
 Appen taler kun med kameraet over USB. Er **Søg automatisk efter nye versioner** slået til, spørger den også GitHub
-én gang om dagen, hvad den nyeste version hedder. Den sender ikke andet: ingen konto, ingen statistik, intet om dig eller dine billeder.
+én gang om dagen, hvad den nyeste version hedder. GitHub kan se din IP-adresse, ligesom når du besøger en hjemmeside, og hvilken
+version af appen du har. Der sendes ikke andet: ingen konto, ingen statistik, intet om dine billeder eller dit kamera.
 Den henter og installerer aldrig noget selv.
 
 ## Kom i gang
