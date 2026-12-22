@@ -28,7 +28,7 @@ jobs:
         run: |
           gh release download "$TAG" --pattern Open-Tether.zip --output Open-Tether.zip
           sha256sum Open-Tether.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app
           path: Open-Tether.zip  # still zipped: an artifact would lose the programs' permissions
@@ -43,8 +43,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: app
           path: download
@@ -73,7 +73,7 @@ jobs:
       - name: Crash reports
         if: ${{ !cancelled() }}
         run: cp -R ~/Library/Logs/DiagnosticReports logs/ 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: logs-${{ matrix.os }}
