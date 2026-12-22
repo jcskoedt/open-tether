@@ -13,10 +13,22 @@ Hent `Open-Tether.zip` under [Releases](https://github.com/jcskoedt/open-tether/
 
 **Kræver** en Mac med Apple-chip (M1 eller nyere) og macOS 13 eller nyere. Der skal ikke installeres andet.
 
-**Første gang:** appen er ikke godkendt af Apple, så macOS stopper den. Åbn den én gang, vælg **Færdig**
+**Første gang** stopper macOS appen (se nedenfor hvorfor). Åbn den én gang, vælg **Færdig**
 (på macOS 13 og 14: **OK** eller **Annuller**, ikke **Flyt til papirkurv**), gå til **Systemindstillinger > Anonymitet og sikkerhed**, og tryk **Åbn alligevel** ud for Open Tether.
+Det skal kun gøres én gang.
 
 Appen har ingen LUTs med. Under **Looks** vælger du din egen mappe med `.cube`-filer.
+
+### Hvorfor advarer macOS?
+
+Open Tether er gratis og er ikke godkendt af Apple. Den godkendelse koster et årligt gebyr, og uden den advarer macOS,
+første gang appen åbnes. Advarslen siger ikke, at der er noget galt med appen, kun at Apple ikke har tjekket den.
+
+Koden er åben. Alle kan læse, hvad appen gør, eller bygge den selv (se [For udvikling](#for-udvikling)).
+
+Appen taler kun med kameraet over USB. Er **Søg automatisk efter nye versioner** slået til, spørger den også GitHub
+én gang om dagen, hvad den nyeste version hedder. Den sender ikke andet: ingen konto, ingen statistik, intet om dig eller dine billeder.
+Den henter og installerer aldrig noget selv.
 
 ## Kom i gang
 
@@ -48,6 +60,7 @@ og den bliver ved med at bruge `Billeder/A7 Tether` og `Library/Application Supp
 | Fokus-peaking | **Visning > Fokus-peaking** eller **P** farver de kanter, der står skarpt, i live view og i store billeder. Farve: Rød, Gul, Blå eller Hvid. Følsomhed: Lav, Mellem eller Høj. Huskes. Live view er kun 1024 pixel bredt, så tjek altid billedet ved 100 %, hvor hver pixel i filen bliver målt. Følger zoom og drejning, virker med spøgelsesbillede og looks, og gemmes aldrig i filer eller i klientvisningen. |
 | Seneste | Nyeste billeder i højre side. Et RAW-billede vises, før hele filen er hentet. Klik for stort billede, ← → bladrer, Esc går tilbage. |
 | Mappe | Øverst i højre side: omdøb, lav en ny, eller vælg en anden. En ny dag starter i en ny mappe med dagens dato. |
+| Ny version | Er der en nyere version på GitHub, står det i en lille linje øverst i vinduet. **Gå til GitHub** åbner siden, hvor du selv henter den. **Ikke nu** skjuler den version. Appen spørger højst én gang om dagen. **Open Tether > Søg efter ny version…** spørger med det samme, og **Søg automatisk efter nye versioner** i samme menu slår det fra. |
 
 ## Klientvisning
 
@@ -87,6 +100,8 @@ og kopien fylder normalt ikke ekstra. Fjerner du stjernen, ryger kopien i papirk
   `a7live.c` live view, udløser, overførsel og indstillinger direkte over USB. gphoto2 bruges kun ved start og til eksponeringskompensation.
   `ClientWindow.swift` klientvisning til tv eller anden skærm (test: `ClientSelfTest.swift`),
   `Rename.swift` overgangen fra det gamle navn A7 Tether: indstillinger kopieres én gang, gamle mapper bruges fortsat.
+  `UpdateCheck.swift` søgning efter ny version (test: `UpdateSelfTest.swift`). Selvtestene spørger aldrig GitHub:
+  `A7TETHER_UPDATE_URL=<fil eller URL>` peger søgningen et andet sted hen.
 - Alle andre kameraer bruger `camlive.c` (libgphoto2), se `dev/camlive-protocol.md`. `CameraProfile.swift` kameraprofiler og Kamera-arket.
   `A7TETHER_FORCE_GENERIC=1` bruger camlive også til A7 II. `dev/fake-camlive.py` er et falsk Canon-kamera til testen.
 
